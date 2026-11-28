@@ -89,12 +89,12 @@ function maskCourse(course, index) {
 function maskAssignment(assignment, index) {
   return {
     id: `<ASSIGNMENT_ID_${index + 1}>`,
-    course_id: "<COURSE_ID_1>",
+    course_id: "<COURSE_ID_SAMPLE>",
     name: `<MASKED_ASSIGNMENT_TITLE_${index + 1}>`,
     due_at: assignment.due_at ? "<ISO_DUE_DATE_MASKED>" : null,
     points_possible: typeof assignment.points_possible === "number" ? assignment.points_possible : null,
     published: Boolean(assignment.published),
-    html_url: "https://<LMS_HOST>/courses/<COURSE_ID_1>/assignments/<ASSIGNMENT_ID>",
+    html_url: "https://<LMS_HOST>/courses/<COURSE_ID_SAMPLE>/assignments/<ASSIGNMENT_ID>",
     submission: assignment.submission
       ? {
           workflow_state: assignment.submission.workflow_state ?? "unsubmitted",
@@ -110,10 +110,12 @@ async function main() {
   const testedAt = new Date().toISOString();
 
   // 1) 수강 중 과목 목록 조회
-  const coursesEndpoint = "/api/v1/courses?enrollment_state=active&per_page=5";
+  const coursesEndpoint = "/api/v1/courses?enrollment_state=active&per_page=20";
   const coursesResult = await fetchCanvasJson(coursesEndpoint);
 
-  const rawCourses = Array.isArray(coursesResult.json) ? coursesResult.json : [];
+  const rawCourses = Array.isArray(coursesResult.json)
+    ? coursesResult.json.filter((c) => c && c.id && c.name)
+    : [];
   const maskedCourses = rawCourses.slice(0, 2).map(maskCourse);
 
   console.log("=== Canvas LMS Open API 호출 테스트 결과 (민감정보 마스킹 완료) ===\n");
@@ -135,24 +137,40 @@ async function main() {
     process.exit(coursesResult.ok ? 0 : 1);
   }
 
-  // 2) 첫 번째 과목의 과제 및 제출 상태 조회
-  const firstCourseId = rawCourses[0].id;
-  const assignmentsEndpoint = `/api/v1/courses/${firstCourseId}/assignments?include[]=submission&per_page=5`;
+  // 2) 실제 과제가 1건 이상 등록된 과목을 찾아 과제·제출 상태 조회
+  let chosenResult = null;
+  let chosenAssignments = [];
+  let checkedCourses = 0;
+
+  for (const course of rawCourses.slice(0, 10)) {
+    checkedCourses += 1;
+    const ep = `/api/v1/courses/${course.id}/assignments?include[]=submission&per_page=5`;
+    const res = await fetchCanvasJson(ep);
+    const list = Array.isArray(res.json) ? res.json : [];
+    if (!chosenResult) {
+      chosenResult = res;
+      chosenAssignments = list;
+    }
+    if (res.ok && list.length > 0) {
+      chosenResult = res;
+      chosenAssignments = list;
+      break;
+    }
+  }
+
   const maskedAssignmentsEndpoint =
-    "/api/v1/courses/<COURSE_ID_1>/assignments?include[]=submission&per_page=5";
+    "/api/v1/courses/<COURSE_ID_SAMPLE>/assignments?include[]=submission&per_page=5";
+  const maskedAssignments = chosenAssignments.slice(0, 2).map(maskAssignment);
 
-  const assignmentsResult = await fetchCanvasJson(assignmentsEndpoint);
-  const rawAssignments = Array.isArray(assignmentsResult.json) ? assignmentsResult.json : [];
-  const maskedAssignments = rawAssignments.slice(0, 2).map(maskAssignment);
-
-  console.log("\n### 2. 과목별 과제 및 제출 상태 조회");
+  console.log("\n### 2. 과목별 과제 및 제출 상태 조회 (과제 존재 과목 자동 탐색)");
   console.log("```http");
   console.log(`GET ${baseUrl}${maskedAssignmentsEndpoint}`);
   console.log("Authorization: Bearer <REDACTED_TOKEN>");
   console.log("Accept: application/json");
   console.log("```");
-  console.log(`- HTTP 상태: \`${assignmentsResult.status} ${assignmentsResult.statusText}\``);
-  console.log(`- 응답 과제 수(샘플 요청): ${rawAssignments.length}건`);
+  console.log(`- 탐색 과목 수: ${checkedCourses}개 과목 중 과제 존재 과목 확인`);
+  console.log(`- HTTP 상태: \`${chosenResult.status} ${chosenResult.statusText}\``);
+  console.log(`- 응답 과제 수(샘플 요청): ${chosenAssignments.length}건`);
   console.log("```json");
   console.log(JSON.stringify(maskedAssignments, null, 2));
   console.log("```");
