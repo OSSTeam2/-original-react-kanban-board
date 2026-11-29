@@ -223,9 +223,9 @@ export function getDueStatus(dueDate, submitted = false) {
 }
 
 export function isUrgentCard(card) {
-  if (card.submitted) return false;
-  const status = getDueStatus(card.dueDate, card.submitted);
-  return status.urgency === "overdue" || status.urgency === "urgent" || status.urgency === "soon";
+  const submitted = card.submitted || card.column === "제출 완료";
+  const { diffHours } = getDueStatus(card.dueDate, submitted);
+  return diffHours >= 0 && diffHours <= 48;
 }
 
 export function toDateTimeLocalValue(isoString) {

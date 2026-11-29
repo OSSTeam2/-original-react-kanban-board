@@ -121,9 +121,10 @@ export default function FilterBar({
         <button
           type="button"
           className={`filter-toggle filter-toggle--danger ${filters.onlyUrgent ? "active" : ""}`}
+          aria-pressed={filters.onlyUrgent}
           onClick={toggleUrgent}
         >
-          마감 임박(48h)
+          48시간 내 마감
         </button>
 
         <span className="filter-count">
