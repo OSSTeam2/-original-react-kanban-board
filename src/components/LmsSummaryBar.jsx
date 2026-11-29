@@ -58,13 +58,13 @@ export default function LmsSummaryBar({
           className={`summary-card summary-card--interactive ${
             isUrgentFilterActive ? "summary-card--active" : ""
           }`}
+          aria-pressed={isUrgentFilterActive}
           onClick={onToggleUrgentFilter}
-          title="마감 임박 및 초과 과제만 필터링"
         >
-          <span className="summary-label">마감 임박 / 초과</span>
+          <span className="summary-label">48시간 내 마감</span>
           <strong className="summary-value summary-value--danger">{stats.urgentCount}개</strong>
           <span className="summary-sub">
-            {isUrgentFilterActive ? "임박 필터 적용 중 (클릭해 해제)" : "클릭해 임박 과제만 보기"}
+            {isUrgentFilterActive ? "필터 해제" : "해당 과제만 보기"}
           </span>
         </button>
 
