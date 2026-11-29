@@ -6,7 +6,7 @@
 
 - **팀명**: 오픈소스 스튜디오 02분반 2조 (**차원준**, **신태현**)
 - **GitHub 저장소**: https://github.com/OSSTeam2/-original-react-kanban-board
-- **Vercel 배포 URL**: *(main 병합 및 배포 확인 후 공개 `.vercel.app` URL 최종 기입)*
+- **Vercel 배포 URL**: https://oss-team2-kanban.vercel.app
 
 ---
 
