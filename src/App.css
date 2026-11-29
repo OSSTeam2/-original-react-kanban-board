@@ -185,44 +185,6 @@ body {
   transition: width 0.25s ease;
 }
 
-.sync-banner {
-  margin-top: 0.7rem;
-  background: rgba(31, 111, 235, 0.14);
-  border: 1px solid rgba(88, 166, 255, 0.4);
-  border-radius: 8px;
-  padding: 0.65rem 0.9rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.sync-banner__text {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  font-size: 0.82rem;
-  color: #c9d1d9;
-}
-
-.sync-banner__text strong {
-  color: #58a6ff;
-}
-
-.sync-banner__close {
-  background: transparent;
-  border: none;
-  color: #8b949e;
-  font-size: 1.2rem;
-  cursor: pointer;
-  line-height: 1;
-}
-
-.sync-banner__close:hover {
-  color: #e6edf3;
-}
-
 /* ── Filter Bar ───────────────────────────────────── */
 .filter-bar {
   display: flex;

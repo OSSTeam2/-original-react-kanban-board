@@ -7,7 +7,7 @@ import ConfirmDialog from "./components/ConfirmDialog";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import {
   getDefaultBoard,
-  getDemoSyncPayload,
+  getDemoLmsItems,
   createCard,
   COURSES,
   PRIORITY_ORDER,
@@ -30,7 +30,6 @@ export default function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [modal, setModal] = useState(null); // { mode: "add" | "edit", column?, card? }
   const [confirmState, setConfirmState] = useState(null);
-  const [syncFeedback, setSyncFeedback] = useState(null);
 
   // ── Available courses (default + user-added) ───────────────
   const availableCourses = useMemo(() => {
@@ -164,29 +163,28 @@ export default function App() {
 
   // ── F3 기능 1: LMS 과제 예시 동기화 (사용자 배치 위치 보존) ───
   const handleDemoSync = useCallback(() => {
-    const nextStep = (board.syncStep || 0) + 1;
-    const incomingItems = getDemoSyncPayload(nextStep);
-    const { cards: syncedCards, stats } = syncLmsCards(board.cards, incomingItems);
     const syncedAt = new Date().toISOString();
+    const savedDemoCard = board.cards.find((card) => card.lmsId?.startsWith("demo-"));
+    const demoStartedAt = board.demoStartedAt || savedDemoCard?.createdAt || syncedAt;
+    const incomingItems = getDemoLmsItems(demoStartedAt);
+    const { cards } = syncLmsCards(board.cards, incomingItems);
 
     setBoard((prev) => ({
       ...prev,
-      cards: syncedCards,
+      cards,
+      demoStartedAt,
       lastSyncedAt: syncedAt,
-      syncStep: nextStep,
     }));
-    setSyncFeedback({ ...stats, syncedAt });
-  }, [board.cards, board.syncStep, setBoard]);
+  }, [board.cards, board.demoStartedAt, setBoard]);
 
   const handleRequestReset = useCallback(() => {
     setConfirmState({
       title: "보드 초기화",
-      message: "모든 변경 사항을 되돌리고 초기 예시 과제 보드로 복원할까요?",
+      message: "보드의 모든 과제를 지우고 처음 상태로 돌아갈까요?",
       confirmText: "초기화",
       onConfirm: () => {
         resetBoard();
         setFilters(INITIAL_FILTERS);
-        setSyncFeedback(null);
         setConfirmState(null);
       },
     });
@@ -213,13 +211,13 @@ export default function App() {
             onClick={handleDemoSync}
             title="예시 LMS 과제를 동기화하며 기존 시작 전/진행 중 위치를 보존합니다"
           >
-            🔄 LMS 예시 동기화
+            LMS 예시 동기화
           </button>
           <button
             type="button"
             className="btn-reset"
             onClick={handleRequestReset}
-            title="보드를 초기 예시 상태로 되돌립니다"
+            title="보드를 빈 상태로 되돌립니다"
           >
             보드 초기화
           </button>
@@ -229,10 +227,8 @@ export default function App() {
       <LmsSummaryBar
         cards={board.cards}
         lastSyncedAt={board.lastSyncedAt}
-        syncFeedback={syncFeedback}
         isUrgentFilterActive={filters.onlyUrgent}
         onToggleUrgentFilter={handleToggleUrgentFilter}
-        onDismissFeedback={() => setSyncFeedback(null)}
       />
 
       <FilterBar
