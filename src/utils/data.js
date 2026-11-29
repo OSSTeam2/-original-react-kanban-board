@@ -131,13 +131,6 @@ export function createCard({
   };
 }
 
-function relativeDueIso(daysOffset, hour = 23, minute = 59) {
-  const date = new Date();
-  date.setDate(date.getDate() + daysOffset);
-  date.setHours(hour, minute, 0, 0);
-  return date.toISOString();
-}
-
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 export function formatDueDate(isoString) {
@@ -244,7 +237,14 @@ export function fromDateTimeLocalValue(localValue) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
-export function getDemoLmsItems() {
+export function getDemoLmsItems(startedAt = Date.now()) {
+  function relativeDueIso(daysOffset, hour = 23, minute = 59) {
+    const date = new Date(startedAt);
+    date.setDate(date.getDate() + daysOffset);
+    date.setHours(hour, minute, 0, 0);
+    return date.toISOString();
+  }
+
   return [
     {
       lmsId: "demo-101",
@@ -340,65 +340,11 @@ export function getDemoLmsItems() {
   ];
 }
 
-export function getDemoSyncPayload(syncStep = 1) {
-  const base = getDemoLmsItems().map((item) => ({ ...item }));
-
-  // 재동기화 시 기존 과제 상태 변경 시뮬레이션 (제출 완료 자동 반영 + 마감일 갱신)
-  const avlIndex = base.findIndex((item) => item.lmsId === "demo-103");
-  if (avlIndex !== -1) {
-    base[avlIndex] = {
-      ...base[avlIndex],
-      submitted: true,
-      description: "LMS 제출 확인 완료 (재동기화를 통해 제출 완료 컬럼으로 자동 반영됨)",
-    };
-  }
-
-  const apiIndex = base.findIndex((item) => item.lmsId === "demo-102");
-  if (apiIndex !== -1) {
-    base[apiIndex] = {
-      ...base[apiIndex],
-      description:
-        "요청 URL, HTTP 상태코드, 민감정보 마스킹 JSON 예시 작성 (재동기화로 안내 문구 갱신됨)",
-    };
-  }
-
-  // 1차 이상 동기화: 신규 LMS 과제 추가
-  base.push({
-    lmsId: "demo-108",
-    title: "[예시·신규] 14주차 멘토 피드백 반영 체크리스트",
-    description: "LMS 재동기화로 새로 수집된 가상 과제 예시 (기존 카드 위치는 그대로 유지)",
-    course: "오픈소스 스튜디오",
-    dueDate: relativeDueIso(5, 23, 59),
-    submitted: false,
-    lmsUrl: "",
-    source: "lms",
-    labels: ["팀프로젝트"],
-    priority: "high",
-  });
-
-  if (syncStep >= 2) {
-    base.push({
-      lmsId: "demo-109",
-      title: "[예시·신규] 멀티스레드 동기화 실습 과제",
-      description: "Mutex/Semaphore 교착 상태 방지 코드 작성 및 실행 캡처 제출",
-      course: "운영체제",
-      dueDate: relativeDueIso(3, 23, 59),
-      submitted: false,
-      lmsUrl: "",
-      source: "lms",
-      labels: ["실습", "과제"],
-      priority: "medium",
-    });
-  }
-
-  return base;
-}
-
 export function getDefaultBoard() {
   return {
     columns: DEFAULT_COLUMNS,
-    cards: getDemoLmsItems().map((item) => createCard(item)),
+    cards: [],
     lastSyncedAt: null,
-    syncStep: 0,
+    demoStartedAt: null,
   };
 }

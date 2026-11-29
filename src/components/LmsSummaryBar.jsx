@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { isUrgentCard } from "../utils/data";
 
 function formatSyncTime(isoString) {
-  if (!isoString) return "아직 동기화 전 (초기 예시 데이터)";
+  if (!isoString) return "아직 동기화 전";
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return "동기화 기록 없음";
   return date.toLocaleTimeString("ko-KR", {
@@ -15,10 +15,8 @@ function formatSyncTime(isoString) {
 export default function LmsSummaryBar({
   cards,
   lastSyncedAt,
-  syncFeedback,
   isUrgentFilterActive,
   onToggleUrgentFilter,
-  onDismissFeedback,
 }) {
   const stats = useMemo(() => {
     const total = cards.length;
@@ -91,29 +89,6 @@ export default function LmsSummaryBar({
           </span>
         </div>
       </div>
-
-      {syncFeedback && (
-        <div className="sync-banner" role="status">
-          <div className="sync-banner__text">
-            <strong>LMS 예시 동기화 완료</strong>
-            <span>
-              신규 +{syncFeedback.added}건 · 갱신 {syncFeedback.updated}건 · 사용자 위치 보존{" "}
-              {syncFeedback.preserved}건
-              {syncFeedback.autoCompleted > 0
-                ? ` · 제출 완료 자동 반영 ${syncFeedback.autoCompleted}건`
-                : ""}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="sync-banner__close"
-            onClick={onDismissFeedback}
-            aria-label="동기화 안내 닫기"
-          >
-            ×
-          </button>
-        </div>
-      )}
     </section>
   );
 }
