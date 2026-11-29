@@ -122,34 +122,28 @@ Accept: application/json
 
 ---
 
-### 3.2 차원준 테스트 결과 (작성 예정)
+### 3.2 차원준 계정 테스트 결과
 
-- **테스트 일시**: *(실행 후 기입)*
-- **테스트 환경**: Node.js `fetch` (`scripts/test-canvas-api.mjs`) 또는 개인 검증 환경
+- **테스트 일시**: 2026-11-29 09:41:29 KST
+- **테스트 환경**: `npm run api:test` (Node.js `fetch`)
 
 #### 요청 1: 수강 과목 목록 조회
 ```http
-GET https://lms.handong.edu/api/v1/courses?enrollment_state=active&per_page=5
+GET https://lms.handong.edu/api/v1/courses?enrollment_state=active&per_page=20
 Authorization: Bearer <REDACTED_TOKEN>
 Accept: application/json
 ```
-- **HTTP 상태**: *(실제 호출 후 기입)*
-- **마스킹된 응답 JSON 예시**:
-```json
-[]
-```
+- **결과**: `200 OK`, 활성 과목 11건.
+- **응답 필드 발췌**: `{"workflow_state":"available"}`
 
 #### 요청 2: 과목별 과제 및 제출 상태 조회
 ```http
-GET https://lms.handong.edu/api/v1/courses/<COURSE_ID_1>/assignments?include[]=submission&per_page=5
+GET https://lms.handong.edu/api/v1/courses/<COURSE_ID_SAMPLE>/assignments?include[]=submission&per_page=5
 Authorization: Bearer <REDACTED_TOKEN>
 Accept: application/json
 ```
-- **HTTP 상태**: *(실제 호출 후 기입)*
-- **마스킹된 응답 JSON 예시**:
-```json
-[]
-```
+- **결과**: `200 OK`, 과제가 있는 과목에서 과제 샘플 5건 조회.
+- **응답 필드 발췌**: `{"submission":{"workflow_state":"graded"}}`
 
 ---
 
