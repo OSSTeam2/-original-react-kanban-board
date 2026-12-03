@@ -1,29 +1,24 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  LABELS,
-  PRIORITIES,
-  LABEL_COLORS,
-  PRIORITY_COLORS,
-  PRIORITY_LABELS,
-  toDateTimeLocalValue,
-  fromDateTimeLocalValue,
-} from "../utils/data";
+import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../utils/data";
+
+const FIELD_LABEL = "block text-sm font-medium text-[#c9d1d9]";
+const FIELD_INPUT =
+  "mt-1.5 w-full min-w-0 rounded-md border border-[#30363d] bg-[#0d1117] px-3 py-2 text-sm text-[#e1e4e8] focus-visible:outline-2 focus-visible:outline-[#58a6ff]";
 
 export default function CardModal({ card, column, courses, onSave, onClose }) {
   const isEditing = Boolean(card?.id);
   const titleRef = useRef(null);
 
   const initialColumn = card?.column || column || "시작 전";
-
+  const initialDueDate = toDateTimeLocalValue(card?.dueDate || "");
+  const initialSubmitted =
+    typeof card?.submitted === "boolean" ? card.submitted : initialColumn === "제출 완료";
+  const [titleError, setTitleError] = useState(false);
   const [form, setForm] = useState({
     title: card?.title || "",
-    course: card?.course || courses[0] || "오픈소스 스튜디오",
-    description: card?.description || "",
-    dueDateLocal: toDateTimeLocalValue(card?.dueDate || ""),
-    submitted: typeof card?.submitted === "boolean" ? card.submitted : initialColumn === "제출 완료",
-    lmsUrl: card?.lmsUrl || "",
-    labels: card?.labels || [],
-    priority: card?.priority || "medium",
+    course: card?.course || "",
+    dueDateLocal: initialDueDate,
+    submitted: initialSubmitted,
   });
 
   useEffect(() => {
@@ -38,39 +33,38 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  const toggleLabel = (label) => {
-    setForm((prev) => ({
-      ...prev,
-      labels: prev.labels.includes(label)
-        ? prev.labels.filter((l) => l !== label)
-        : [...prev.labels, label],
-    }));
+  const showTitleError = () => {
+    setTitleError(true);
+    titleRef.current?.focus();
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
-
-    let nextColumn = initialColumn;
-    if (form.submitted) {
-      nextColumn = "제출 완료";
-    } else if (initialColumn === "제출 완료") {
-      nextColumn = "진행 중";
+    const title = form.title.trim();
+    if (!title) {
+      showTitleError();
+      return;
     }
 
-    onSave({
-      ...(card || {}),
-      title: form.title.trim(),
+    const changes = {
+      title,
       course: form.course.trim() || "기타 과목",
-      description: form.description.trim(),
-      dueDate: fromDateTimeLocalValue(form.dueDateLocal),
-      submitted: form.submitted,
-      lmsUrl: form.lmsUrl.trim(),
-      labels: form.labels,
-      priority: form.priority,
-      source: card?.source || "manual",
-      column: nextColumn,
-    });
+      dueDate:
+        isEditing && form.dueDateLocal === initialDueDate
+          ? card.dueDate
+          : fromDateTimeLocalValue(form.dueDateLocal),
+    };
+
+    if (isEditing && form.submitted !== initialSubmitted) {
+      changes.submitted = form.submitted;
+      changes.column = form.submitted
+        ? "제출 완료"
+        : initialColumn === "제출 완료"
+          ? "진행 중"
+          : initialColumn;
+    }
+
+    onSave({ ...(card ?? { column: initialColumn }), ...changes });
     onClose();
   };
 
@@ -90,25 +84,40 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-field">
-            <label htmlFor="card-title">과제명 *</label>
+        <form className="grid gap-4" onSubmit={handleSubmit}>
+          <div>
+            <label className={FIELD_LABEL} htmlFor="card-title">과제명 *</label>
             <input
               ref={titleRef}
               id="card-title"
+              className={FIELD_INPUT}
               type="text"
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="예: 13주차 MVP 기본 기능 구현"
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                setTitleError(false);
+              }}
+              onInvalid={(e) => {
+                e.preventDefault();
+                showTitleError();
+              }}
+              aria-invalid={titleError || undefined}
+              aria-describedby={titleError ? "card-title-error" : undefined}
               required
             />
+            {titleError && (
+              <p id="card-title-error" className="mt-1.5 text-sm text-[#ffa198]" role="alert">
+                과제명을 입력해 주세요.
+              </p>
+            )}
           </div>
 
-          <div className="form-grid-2">
-            <div className="form-field">
-              <label htmlFor="card-course">과목명</label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label className={FIELD_LABEL} htmlFor="card-course">과목명 (선택)</label>
               <input
                 id="card-course"
+                className={FIELD_INPUT}
                 type="text"
                 list="lms-course-list"
                 value={form.course}
@@ -122,10 +131,11 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
               </datalist>
             </div>
 
-            <div className="form-field">
-              <label htmlFor="card-due">마감 일시</label>
+            <div className="min-w-0">
+              <label className={FIELD_LABEL} htmlFor="card-due">마감 일시 (선택)</label>
               <input
                 id="card-due"
+                className={`${FIELD_INPUT} [color-scheme:dark]`}
                 type="datetime-local"
                 value={form.dueDateLocal}
                 onChange={(e) => setForm({ ...form, dueDateLocal: e.target.value })}
@@ -133,74 +143,19 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
             </div>
           </div>
 
-          <div className="form-field">
-            <label htmlFor="card-desc">상세 설명</label>
-            <textarea
-              id="card-desc"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="제출 조건이나 메모를 입력하세요"
-              rows={3}
-            />
-          </div>
-
-          <div className="form-field">
-            <label htmlFor="card-url">과제 링크 (선택)</label>
-            <input
-              id="card-url"
-              type="url"
-              value={form.lmsUrl}
-              onChange={(e) => setForm({ ...form, lmsUrl: e.target.value })}
-              placeholder="https://lms.example.edu/courses/..."
-            />
-          </div>
-
-          <div className="form-field form-checkbox-row">
-            <label className="checkbox-label">
+          {isEditing && (
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-[#c9d1d9]">
               <input
+                className="size-4 accent-[#58a6ff]"
                 type="checkbox"
                 checked={form.submitted}
                 onChange={(e) => setForm({ ...form, submitted: e.target.checked })}
               />
-              <span>제출 완료 상태 (체크 시 &ldquo;제출 완료&rdquo; 컬럼으로 이동)</span>
+              <span>제출 완료</span>
             </label>
-          </div>
+          )}
 
-          <div className="form-field">
-            <label>유형 라벨</label>
-            <div className="chip-group">
-              {LABELS.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  className={`filter-chip ${form.labels.includes(label) ? "active" : ""}`}
-                  style={{ "--chip-color": LABEL_COLORS[label] }}
-                  onClick={() => toggleLabel(label)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="form-field">
-            <label>우선순위</label>
-            <div className="chip-group">
-              {PRIORITIES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`filter-chip ${form.priority === p ? "active" : ""}`}
-                  style={{ "--chip-color": PRIORITY_COLORS[p] }}
-                  onClick={() => setForm({ ...form, priority: p })}
-                >
-                  {PRIORITY_LABELS[p]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="modal-actions">
+          <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={onClose}>
               취소
             </button>
