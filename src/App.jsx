@@ -14,6 +14,7 @@ import {
   isUrgentCard,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
+import { fetchMyLmsAssignments } from "./canvasApi";
 
 const INITIAL_FILTERS = {
   search: "",
@@ -30,6 +31,13 @@ export default function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [modal, setModal] = useState(null); // { mode: "add" | "edit", column?, card? }
   const [confirmState, setConfirmState] = useState(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState(null); // { type: "success" | "error", message: string }
+
+  const hasLiveCanvasCards = useMemo(
+    () => board.cards.some((card) => card.lmsId?.startsWith("canvas-")),
+    [board.cards]
+  );
 
   // ── Available courses (default + user-added) ───────────────
   const availableCourses = useMemo(() => {
@@ -167,7 +175,7 @@ export default function App() {
     const savedDemoCard = board.cards.find((card) => card.lmsId?.startsWith("demo-"));
     const demoStartedAt = board.demoStartedAt || savedDemoCard?.createdAt || syncedAt;
     const incomingItems = getDemoLmsItems(demoStartedAt);
-    const { cards } = syncLmsCards(board.cards, incomingItems);
+    const { cards, stats } = syncLmsCards(board.cards, incomingItems);
 
     setBoard((prev) => ({
       ...prev,
@@ -175,7 +183,45 @@ export default function App() {
       demoStartedAt,
       lastSyncedAt: syncedAt,
     }));
+    setSyncStatus({
+      type: "success",
+      message: `예시 LMS 동기화 완료 (신규 +${stats.added} · 갱신 ${stats.updated} · 위치 보존 ${stats.preserved}${
+        stats.autoCompleted > 0 ? ` · 제출 완료 자동 반영 ${stats.autoCompleted}` : ""
+      })`,
+    });
   }, [board.cards, board.demoStartedAt, setBoard]);
+
+  // ── F2: 실제 Canvas LMS API 로컬 동기화 ─────────────────────
+  const handleCanvasSync = useCallback(async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    setSyncStatus(null);
+
+    try {
+      const { items, courseCount } = await fetchMyLmsAssignments();
+      const syncedAt = new Date().toISOString();
+      const { cards, stats } = syncLmsCards(board.cards, items);
+
+      setBoard((prev) => ({
+        ...prev,
+        cards,
+        lastSyncedAt: syncedAt,
+      }));
+      setSyncStatus({
+        type: "success",
+        message: `실제 LMS 동기화 완료 (${courseCount}개 과목 · ${stats.totalIncoming}건 조회 | 신규 +${stats.added} · 갱신 ${stats.updated} · 위치 보존 ${stats.preserved}${
+          stats.autoCompleted > 0 ? ` · 제출 완료 자동 반영 ${stats.autoCompleted}` : ""
+        })`,
+      });
+    } catch (error) {
+      setSyncStatus({
+        type: "error",
+        message: error?.message || "Canvas LMS 동기화 중 오류가 발생했습니다. 기존 보드는 유지됩니다.",
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [board.cards, isSyncing, setBoard]);
 
   const handleRequestReset = useCallback(() => {
     setConfirmState({
@@ -185,6 +231,7 @@ export default function App() {
       onConfirm: () => {
         resetBoard();
         setFilters(INITIAL_FILTERS);
+        setSyncStatus(null);
         setConfirmState(null);
       },
     });
@@ -199,16 +246,33 @@ export default function App() {
       <header className="app-header">
         <div className="app-title-group">
           <h1>📚 LMS 과제 칸반 보드</h1>
-          <span className="demo-badge" title="공개 배포용 가상 예시 데이터 모드">
-            Demo Mode · 예시 데이터
+          <span
+            className="demo-badge"
+            title={
+              hasLiveCanvasCards
+                ? "로컬 Vite 프록시를 통해 실제 Canvas LMS 데이터가 반영되었습니다"
+                : "공개 배포용 가상 예시 데이터 모드"
+            }
+          >
+            {hasLiveCanvasCards ? "Local Live · Canvas LMS" : "Demo Mode · 예시 데이터"}
           </span>
         </div>
 
         <div className="header-actions">
           <button
             type="button"
+            className="btn-canvas-sync"
+            onClick={handleCanvasSync}
+            disabled={isSyncing}
+            title="로컬 개발 서버(.env.local)를 통해 실제 Canvas LMS 과제를 불러옵니다"
+          >
+            {isSyncing ? "LMS 불러오는 중..." : "실제 LMS 동기화"}
+          </button>
+          <button
+            type="button"
             className="btn-sync"
             onClick={handleDemoSync}
+            disabled={isSyncing}
             title="예시 LMS 과제를 동기화하며 기존 시작 전/진행 중 위치를 보존합니다"
           >
             LMS 예시 동기화
@@ -217,12 +281,36 @@ export default function App() {
             type="button"
             className="btn-reset"
             onClick={handleRequestReset}
+            disabled={isSyncing}
             title="보드를 빈 상태로 되돌립니다"
           >
             보드 초기화
           </button>
         </div>
       </header>
+
+      {isSyncing && (
+        <div className="sync-status-banner sync-status-banner--loading" role="status">
+          <span>Canvas LMS에서 수강 과목과 과제 목록을 불러오는 중입니다...</span>
+        </div>
+      )}
+
+      {!isSyncing && syncStatus && (
+        <div
+          className={`sync-status-banner sync-status-banner--${syncStatus.type}`}
+          role={syncStatus.type === "error" ? "alert" : "status"}
+        >
+          <span>{syncStatus.message}</span>
+          <button
+            type="button"
+            className="sync-status-close"
+            onClick={() => setSyncStatus(null)}
+            aria-label="동기화 안내 닫기"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <LmsSummaryBar
         cards={board.cards}

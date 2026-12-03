@@ -78,6 +78,77 @@ body {
   transform: scale(0.98);
 }
 
+.btn-canvas-sync {
+  background: #238636;
+  border: 1px solid #2ea043;
+  color: #ffffff;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.btn-canvas-sync:hover {
+  background: #2ea043;
+}
+
+.btn-canvas-sync:active {
+  transform: scale(0.98);
+}
+
+.btn-sync:disabled,
+.btn-canvas-sync:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.sync-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 8px;
+  margin-bottom: 0.9rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.sync-status-banner--loading {
+  background: rgba(56, 139, 253, 0.14);
+  border: 1px solid rgba(56, 139, 253, 0.4);
+  color: #a5d6ff;
+}
+
+.sync-status-banner--success {
+  background: rgba(46, 160, 67, 0.14);
+  border: 1px solid rgba(46, 160, 67, 0.4);
+  color: #7ee787;
+}
+
+.sync-status-banner--error {
+  background: rgba(248, 81, 73, 0.14);
+  border: 1px solid rgba(248, 81, 73, 0.45);
+  color: #ffa198;
+}
+
+.sync-status-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.sync-status-close:hover {
+  opacity: 1;
+}
+
 .btn-reset {
   background: transparent;
   border: 1px solid #30363d;
