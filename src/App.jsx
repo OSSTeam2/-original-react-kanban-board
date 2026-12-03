@@ -9,6 +9,7 @@ import {
   getDefaultBoard,
   getDemoLmsItems,
   createCard,
+  generateId,
   COURSES,
   PRIORITY_ORDER,
   isUrgentCard,
@@ -32,7 +33,7 @@ export default function App() {
   const [modal, setModal] = useState(null); // { mode: "add" | "edit", column?, card? }
   const [confirmState, setConfirmState] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState(null); // { type: "success" | "error", message: string }
+  const [syncStatus, setSyncStatus] = useState(null);
 
   const hasLiveCanvasCards = useMemo(
     () => board.cards.some((card) => card.lmsId?.startsWith("canvas-")),
@@ -198,21 +199,20 @@ export default function App() {
     setSyncStatus(null);
 
     try {
-      const { items, courseCount } = await fetchMyLmsAssignments();
+      const { items, courseCount, failedCourseCount } = await fetchMyLmsAssignments();
       const syncedAt = new Date().toISOString();
-      const { cards, stats } = syncLmsCards(board.cards, items);
+      const incoming = items.map((item) => ({ ...item, id: generateId(), createdAt: syncedAt }));
 
-      setBoard((prev) => ({
-        ...prev,
-        cards,
-        lastSyncedAt: syncedAt,
-      }));
-      setSyncStatus({
-        type: "success",
-        message: `실제 LMS 동기화 완료 (${courseCount}개 과목 · ${stats.totalIncoming}건 조회 | 신규 +${stats.added} · 갱신 ${stats.updated} · 위치 보존 ${stats.preserved}${
-          stats.autoCompleted > 0 ? ` · 제출 완료 자동 반영 ${stats.autoCompleted}` : ""
-        })`,
+      setBoard((prev) => {
+        const { cards, stats } = syncLmsCards(prev.cards, incoming);
+        return {
+          ...prev,
+          cards,
+          lastSyncedAt: syncedAt,
+          lastCanvasSync: { ...stats, courseCount, failedCourseCount },
+        };
       });
+      setSyncStatus({ type: "success", canvas: true });
     } catch (error) {
       setSyncStatus({
         type: "error",
@@ -221,7 +221,19 @@ export default function App() {
     } finally {
       setIsSyncing(false);
     }
-  }, [board.cards, isSyncing, setBoard]);
+  }, [isSyncing, setBoard]);
+
+  let syncMessage = syncStatus?.message;
+  if (syncStatus?.canvas && board.lastCanvasSync) {
+    const { courseCount, failedCourseCount, totalIncoming, added, updated, preserved, autoCompleted } =
+      board.lastCanvasSync;
+    const result = failedCourseCount > 0
+      ? `실제 LMS 일부 동기화 완료 (${courseCount}개 과목 성공 · ${failedCourseCount}개 과목 조회 실패`
+      : `실제 LMS 동기화 완료 (${courseCount}개 과목`;
+    syncMessage = `${result} · ${totalIncoming}건 조회 | 신규 +${added} · 갱신 ${updated} · 위치 보존 ${preserved}${
+      autoCompleted > 0 ? ` · 제출 완료 자동 반영 ${autoCompleted}` : ""
+    })`;
+  }
 
   const handleRequestReset = useCallback(() => {
     setConfirmState({
@@ -300,7 +312,7 @@ export default function App() {
           className={`sync-status-banner sync-status-banner--${syncStatus.type}`}
           role={syncStatus.type === "error" ? "alert" : "status"}
         >
-          <span>{syncStatus.message}</span>
+          <span>{syncMessage}</span>
           <button
             type="button"
             className="sync-status-close"

@@ -35,29 +35,36 @@ export async function fetchMyLmsAssignments() {
   }
 
   const courses = await parseJsonResponse(coursesRes, "수강 과목 조회 실패");
-  const validCourses = Array.isArray(courses) ? courses.filter((c) => c?.id && c?.name) : [];
+  if (!Array.isArray(courses)) {
+    throw new Error("Canvas 수강 과목 응답 형식이 올바르지 않습니다.");
+  }
+  const validCourses = courses.filter((c) => c?.id && c?.name);
 
-  const assignmentLists = await Promise.all(
+  const assignmentResults = await Promise.allSettled(
     validCourses.map(async (course) => {
-      try {
-        const res = await fetch(
-          `/canvas-api/courses/${course.id}/assignments?include[]=submission&per_page=50`,
-          { headers: { Accept: "application/json" } }
-        );
-        if (!res.ok) return [];
-        const assignments = await res.json();
-        if (!Array.isArray(assignments)) return [];
-        return assignments
-          .filter((a) => a?.id && a?.name && a.published !== false)
-          .map((a) => mapCanvasAssignmentToLmsItem(course, a));
-      } catch {
-        return [];
+      const res = await fetch(
+        `/canvas-api/courses/${course.id}/assignments?include[]=submission&per_page=50`,
+        { headers: { Accept: "application/json" } }
+      );
+      const assignments = await parseJsonResponse(res, "과제 조회 실패");
+      if (!Array.isArray(assignments)) {
+        throw new Error("Canvas 과제 응답 형식이 올바르지 않습니다.");
       }
+      return assignments
+        .filter((a) => a?.id && a?.name && a.published !== false)
+        .map((a) => mapCanvasAssignmentToLmsItem(course, a));
     })
   );
+  const successfulResults = assignmentResults.filter((result) => result.status === "fulfilled");
+  const failedCourseCount = validCourses.length - successfulResults.length;
+
+  if (failedCourseCount > 0 && successfulResults.length === 0) {
+    throw new Error(`Canvas 과제를 모든 과목(${failedCourseCount}개)에서 불러오지 못했습니다.`);
+  }
 
   return {
-    items: assignmentLists.flat(),
-    courseCount: validCourses.length,
+    items: successfulResults.flatMap((result) => result.value),
+    courseCount: successfulResults.length,
+    failedCourseCount,
   };
 }
