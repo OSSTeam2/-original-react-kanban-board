@@ -30,7 +30,9 @@ npm install
 npm run dev
 ```
 
-브라우저에서 **http://localhost:5173** 을 열고 **LMS 예시 동기화**를 누르면 예시 과제가 표시됩니다. 다시 눌러도 과제가 중복 추가되지 않고, 옮겨 둔 카드 위치가 유지됩니다.
+브라우저에서 **http://localhost:5173** 을 열고 **⋯ → 예시 과제 불러오기**를 선택하면 예시 과제가 표시됩니다. 공개 배포본에서는 상단의 **예시 과제 불러오기**를 누릅니다. 다시 불러와도 과제가 중복되지 않고, 옮겨 둔 카드 위치가 유지됩니다.
+
+로컬에서 Canvas를 설정했다면 상단의 **LMS 동기화**로 실제 과제를 가져올 수 있습니다. Canvas 카드의 **LMS 열기**는 해당 과제 페이지를 엽니다. 별도로 관리할 작업은 **⋯ → 직접 추가**로 등록합니다.
 
 ### 주요 스크립트
 
@@ -59,13 +61,12 @@ npm run dev
 │   └── test-canvas-api.mjs     # 민감정보 자동 마스킹 API 호출 테스트 스크립트
 ├── src/
 │   ├── components/
-│   │   ├── Board.jsx           # 3컬럼 칸반 보드 레이아웃
+│   │   ├── Board.jsx           # 데스크톱 3컬럼 보드와 모바일 컬럼 탭
 │   │   ├── Column.jsx          # 드롭 대상 컬럼 (시작 전 / 진행 중 / 제출 완료)
 │   │   ├── Card.jsx            # 과목·마감일 D-Day·제출 상태가 표시되는 과제 카드
-│   │   ├── CardModal.jsx       # 과제 추가/수정 모달 (과목·마감일·링크·제출 여부)
+│   │   ├── CardModal.jsx       # 직접 추가한 과제의 등록·수정 모달
 │   │   ├── ConfirmDialog.jsx   # 카드 삭제 및 보드 초기화 확인 모달
-│   │   ├── FilterBar.jsx       # 검색 + 과목/라벨/우선순위/미제출/마감임박 필터 + 정렬
-│   │   └── LmsSummaryBar.jsx   # 전체/미제출/마감임박/제출률 요약 및 동기화 결과 배너
+│   │   └── FilterBar.jsx       # 과목 및 48시간 내 마감 필터
 │   ├── hooks/
 │   │   ├── useLocalStorage.js  # 브라우저 LocalStorage 영속화 훅
 │   │   └── useDragAndDrop.js   # HTML5 네이티브 DnD 로직 훅
