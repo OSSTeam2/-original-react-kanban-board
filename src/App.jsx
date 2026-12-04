@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useRef } from "react";
+import { ArrowUpRight, Lock, X } from "lucide-react";
 import Board from "./components/Board";
 import FilterBar from "./components/FilterBar";
 import CardModal from "./components/CardModal";
@@ -13,6 +14,12 @@ import {
   isUrgentCard,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
+import {
+  evaluateCardMove,
+  applyCardMove,
+  sanitizeCardEdit,
+  isSafeHttpUrl,
+} from "./utils/cardRules";
 import { fetchMyLmsAssignments } from "./canvasApi";
 
 const INITIAL_FILTERS = {
@@ -31,6 +38,7 @@ export default function App() {
   const [confirmState, setConfirmState] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
+  const [moveNotice, setMoveNotice] = useState(null);
   const actionMenuRef = useRef(null);
 
   // ── Available courses (default + user-added) ───────────────
@@ -59,23 +67,35 @@ export default function App() {
     });
   }, [board.cards, filters]);
 
-  // ── Card operations ────────────────────────────────────────
+  // ── Card operations (F1 + F3-2) ────────────────────────────
   const handleCardMove = useCallback(
     (cardId, targetColumn) => {
-      setBoard((prev) => ({
-        ...prev,
-        cards: prev.cards.map((c) =>
-          c.id === cardId
-            ? {
-                ...c,
-                column: targetColumn,
-                submitted: targetColumn === "제출 완료",
-              }
-            : c
-        ),
-      }));
+      const targetCard = board.cards.find((c) => c.id === cardId);
+      if (!targetCard) return;
+
+      const evaluation = evaluateCardMove(targetCard, targetColumn);
+      if (!evaluation.allowed) {
+        if (evaluation.reason) {
+          setMoveNotice({
+            cardTitle: evaluation.cardTitle || targetCard.title,
+            message: evaluation.reason,
+            lmsUrl: evaluation.lmsUrl || "",
+          });
+        }
+        return;
+      }
+
+      setMoveNotice(null);
+      setBoard((prev) => {
+        const result = applyCardMove(prev.cards, cardId, targetColumn);
+        if (!result.moved) return prev;
+        return {
+          ...prev,
+          cards: result.cards,
+        };
+      });
     },
-    [setBoard]
+    [board.cards, setBoard]
   );
 
   const handleAddCard = useCallback(() => {
@@ -117,12 +137,14 @@ export default function App() {
         if (cardData.id) {
           return {
             ...prev,
-            cards: prev.cards.map((c) => (c.id === cardData.id ? { ...c, ...cardData } : c)),
+            cards: prev.cards.map((c) =>
+              c.id === cardData.id ? sanitizeCardEdit(c, cardData) : c
+            ),
           };
         }
         return {
           ...prev,
-          cards: [...prev.cards, createCard(cardData)],
+          cards: [...prev.cards, createCard(sanitizeCardEdit(null, cardData))],
         };
       });
     },
@@ -203,6 +225,7 @@ export default function App() {
         resetBoard();
         setFilters(INITIAL_FILTERS);
         setSyncStatus(null);
+        setMoveNotice(null);
         setConfirmState(null);
       },
     });
@@ -309,6 +332,43 @@ export default function App() {
           >
             ×
           </button>
+        </div>
+      )}
+
+      {moveNotice && (
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#d29922]/60 bg-[#382815]/90 px-3.5 py-2.5 text-sm text-[#fde68a]"
+          role="alert"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <Lock size={15} className="mt-0.5 shrink-0 text-[#f2cc60]" aria-hidden="true" />
+            <p className="min-w-0 leading-snug">
+              <strong className="mr-1.5 font-semibold text-[#f2cc60]">이동 제한</strong>
+              {moveNotice.cardTitle && <span className="mr-1 font-medium">[{moveNotice.cardTitle}]</span>}
+              {moveNotice.message}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {isSafeHttpUrl(moveNotice.lmsUrl) && (
+              <a
+                href={moveNotice.lmsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#f2cc60]/50 bg-[#d29922]/25 px-2.5 py-1 text-xs font-semibold text-[#fef3c7] no-underline hover:bg-[#d29922]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2cc60]"
+              >
+                LMS에서 제출하기
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            )}
+            <button
+              type="button"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-[#fde68a] hover:bg-[#d29922]/25 focus-visible:outline-2 focus-visible:outline-[#f2cc60]"
+              onClick={() => setMoveNotice(null)}
+              aria-label="이동 제한 안내 닫기"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
