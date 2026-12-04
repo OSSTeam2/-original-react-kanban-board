@@ -31,7 +31,8 @@ export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, i
   const course = card.course || "기타 과목";
   const courseColor = getCourseColor(course);
   const isImported = card.source === "lms" || card.source === "demo" || Boolean(card.lmsId);
-  const hasLink = isSafeHttpUrl(card.lmsUrl);
+  const isDemo = card.source === "demo" || card.lmsId?.startsWith("demo-");
+  const hasLink = !isDemo && isSafeHttpUrl(card.lmsUrl);
   const showSource = !isImported || !hasLink;
   const dueStatus = getDueStatus(card.dueDate, card.submitted || card.column === "제출 완료");
   const isDueSoon = dueStatus.diffHours >= 0 && dueStatus.diffHours <= 48;
@@ -51,7 +52,7 @@ export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, i
       <div className="card-top">
         <div className="card-top-left">
           <span
-            className="min-w-0 truncate rounded-full border border-solid px-[0.48rem]! py-[0.12rem]! text-[0.68rem] font-semibold"
+            className="min-w-0 truncate rounded-full border border-solid px-[0.48rem] py-[0.12rem] text-[0.68rem] font-semibold"
             title={course}
             style={{
               background: `${courseColor}22`,
@@ -122,7 +123,7 @@ export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, i
         </div>
       )}
 
-      <div className="mt-2! grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
         <span className={`text-xs ${deadlineTone}`} title={card.dueDate || "마감일 미정"}>
           {showStatus && `${dueStatus.label} · `}
           {dueStatus.formattedDate}
