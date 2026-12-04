@@ -11,7 +11,6 @@ export default function Column({
   onDragOver,
   onDragLeave,
   onDrop,
-  onAddCard,
   onEditCard,
   onDeleteCard,
 }) {
@@ -54,10 +53,6 @@ export default function Column({
           ))
         )}
       </div>
-
-      <button type="button" className="add-card-btn" onClick={() => onAddCard(name)}>
-        + 과제 추가
-      </button>
     </section>
   );
 }
