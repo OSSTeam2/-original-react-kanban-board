@@ -69,15 +69,6 @@ body {
   opacity: 1;
 }
 
-/* ── Board ────────────────────────────────────────── */
-.board {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(280px, 1fr));
-  gap: 1rem;
-  align-items: start;
-  min-height: calc(100vh - 300px);
-}
-
 /* ── Column ───────────────────────────────────────── */
 .column {
   background: #161b22;
@@ -141,24 +132,6 @@ body {
   text-align: center;
   font-size: 0.78rem;
   color: #6e7681;
-}
-
-.add-card-btn {
-  width: 100%;
-  background: transparent;
-  border: 1px dashed #30363d;
-  color: #8b949e;
-  padding: 0.55rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.82rem;
-  margin-top: 0.65rem;
-  transition: all 0.15s;
-}
-
-.add-card-btn:hover {
-  border-color: #58a6ff;
-  color: #58a6ff;
 }
 
 /* ── Card ─────────────────────────────────────────── */
@@ -382,12 +355,6 @@ body {
 }
 
 /* ── Responsive ───────────────────────────────────── */
-@media (max-width: 960px) {
-  .board {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 600px) {
   .app {
     padding: 1rem;

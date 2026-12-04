@@ -99,6 +99,7 @@ export default function Board({
           >
             <Column
               name={name}
+              mobile={mobile}
               cards={cards.filter((card) => card.column === name)}
               isDropTarget={dragOverColumn === name}
               draggedCardId={draggedCardId}

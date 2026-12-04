@@ -3,6 +3,7 @@ import { COLUMN_META } from "../utils/data";
 
 export default function Column({
   name,
+  mobile,
   cards,
   isDropTarget,
   draggedCardId,
@@ -38,7 +39,9 @@ export default function Column({
 
       <div className="column-cards">
         {cards.length === 0 ? (
-          <div className="column-empty">{meta.emptyText}</div>
+          <div className="column-empty">
+            {mobile ? "이 컬럼에 과제가 없습니다." : meta.emptyText}
+          </div>
         ) : (
           cards.map((card) => (
             <Card
