@@ -1,8 +1,7 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useRef } from "react";
 import Board from "./components/Board";
 import FilterBar from "./components/FilterBar";
 import CardModal from "./components/CardModal";
-import LmsSummaryBar from "./components/LmsSummaryBar";
 import ConfirmDialog from "./components/ConfirmDialog";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import {
@@ -11,21 +10,19 @@ import {
   createCard,
   generateId,
   COURSES,
-  PRIORITY_ORDER,
   isUrgentCard,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
 import { fetchMyLmsAssignments } from "./canvasApi";
 
 const INITIAL_FILTERS = {
-  search: "",
   course: "all",
-  labels: [],
-  priority: [],
-  onlyUnsubmitted: false,
   onlyUrgent: false,
-  sortBy: "dueDate",
 };
+
+const LOCAL_SYNC = import.meta.env.DEV;
+const MENU_ITEM_CLASS =
+  "block w-full cursor-pointer rounded px-3 py-2 text-left text-sm hover:bg-[#30363d] focus-visible:outline-2 focus-visible:outline-[#79c0ff] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function App() {
   const [board, setBoard, resetBoard] = useLocalStorage("lms-kanban-board-v1", getDefaultBoard);
@@ -34,11 +31,7 @@ export default function App() {
   const [confirmState, setConfirmState] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
-
-  const hasLiveCanvasCards = useMemo(
-    () => board.cards.some((card) => card.lmsId?.startsWith("canvas-")),
-    [board.cards]
-  );
+  const actionMenuRef = useRef(null);
 
   // ── Available courses (default + user-added) ───────────────
   const availableCourses = useMemo(() => {
@@ -52,51 +45,17 @@ export default function App() {
   // ── Filtering & Sorting (F1 + F3) ──────────────────────────
   const filteredCards = useMemo(() => {
     const matched = board.cards.filter((card) => {
-      if (filters.search) {
-        const q = filters.search.toLowerCase();
-        const inTitle = card.title.toLowerCase().includes(q);
-        const inDesc = (card.description || "").toLowerCase().includes(q);
-        const inCourse = (card.course || "").toLowerCase().includes(q);
-        if (!inTitle && !inDesc && !inCourse) {
-          return false;
-        }
-      }
-      if (filters.course && filters.course !== "all") {
-        if (card.course !== filters.course) {
-          return false;
-        }
-      }
-      if (filters.onlyUnsubmitted && (card.submitted || card.column === "제출 완료")) {
+      if (filters.course !== "all" && card.course !== filters.course) {
         return false;
       }
-      if (filters.onlyUrgent && !isUrgentCard(card)) {
-        return false;
-      }
-      if (filters.labels?.length > 0) {
-        if (!card.labels.some((l) => filters.labels.includes(l))) {
-          return false;
-        }
-      }
-      if (filters.priority?.length > 0) {
-        if (!filters.priority.includes(card.priority)) {
-          return false;
-        }
-      }
-      return true;
+      return !filters.onlyUrgent || isUrgentCard(card);
     });
 
-    return [...matched].sort((a, b) => {
-      if (filters.sortBy === "priority") {
-        const diff = (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
-        if (diff !== 0) return diff;
-      }
-      if (filters.sortBy === "createdAt") {
-        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-      }
-      // 기본 정렬: 마감 임박순 (마감일 없는 항목은 뒤로 배치)
-      const timeA = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
-      const timeB = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
-      return timeA - timeB;
+    return matched.sort((a, b) => {
+      const timeA = Date.parse(a.dueDate);
+      const timeB = Date.parse(b.dueDate);
+      return (Number.isNaN(timeA) ? Number.MAX_SAFE_INTEGER : timeA) -
+        (Number.isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB);
     });
   }, [board.cards, filters]);
 
@@ -119,8 +78,8 @@ export default function App() {
     [setBoard]
   );
 
-  const handleAddCard = useCallback((column) => {
-    setModal({ mode: "add", column });
+  const handleAddCard = useCallback(() => {
+    setModal({ mode: "add", column: "시작 전" });
   }, []);
 
   const handleEditCard = useCallback((card) => {
@@ -249,55 +208,84 @@ export default function App() {
     });
   }, [resetBoard]);
 
-  const handleToggleUrgentFilter = useCallback(() => {
-    setFilters((prev) => ({ ...prev, onlyUrgent: !prev.onlyUrgent }));
-  }, []);
+  const closeActionMenu = () => {
+    const menu = actionMenuRef.current;
+    menu.querySelector("summary")?.focus();
+    menu.open = false;
+  };
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div className="app-title-group">
-          <h1>📚 LMS 과제 칸반 보드</h1>
-          <span
-            className="demo-badge"
-            title={
-              hasLiveCanvasCards
-                ? "로컬 Vite 프록시를 통해 실제 Canvas LMS 데이터가 반영되었습니다"
-                : "공개 배포용 가상 예시 데이터 모드"
-            }
-          >
-            {hasLiveCanvasCards ? "Local Live · Canvas LMS" : "Demo Mode · 예시 데이터"}
-          </span>
-        </div>
-
-        <div className="header-actions">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
+          LMS 과제 칸반 보드
+        </h1>
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            className="btn-canvas-sync"
-            onClick={handleCanvasSync}
+            className="min-h-9 cursor-pointer rounded-md border border-[#388bfd] bg-[#1f6feb] px-3 text-sm font-semibold text-white hover:bg-[#2a78e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={LOCAL_SYNC ? handleCanvasSync : handleDemoSync}
             disabled={isSyncing}
-            title="로컬 개발 서버(.env.local)를 통해 실제 Canvas LMS 과제를 불러옵니다"
           >
-            {isSyncing ? "LMS 불러오는 중..." : "실제 LMS 동기화"}
+            {LOCAL_SYNC ? (isSyncing ? "LMS 불러오는 중…" : "LMS 동기화") : "예시 과제 불러오기"}
           </button>
-          <button
-            type="button"
-            className="btn-sync"
-            onClick={handleDemoSync}
-            disabled={isSyncing}
-            title="예시 LMS 과제를 동기화하며 기존 시작 전/진행 중 위치를 보존합니다"
+          <details
+            ref={actionMenuRef}
+            className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                event.currentTarget.open = false;
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && event.currentTarget.open) {
+                closeActionMenu();
+              }
+            }}
           >
-            LMS 예시 동기화
-          </button>
-          <button
-            type="button"
-            className="btn-reset"
-            onClick={handleRequestReset}
-            disabled={isSyncing}
-            title="보드를 빈 상태로 되돌립니다"
-          >
-            보드 초기화
-          </button>
+            <summary
+              aria-label="보드 메뉴"
+              className="grid size-9 cursor-pointer list-none place-items-center rounded-md border border-[#30363d] bg-[#161b22] text-lg hover:bg-[#21262d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] [&::-webkit-details-marker]:hidden"
+            >
+              <span aria-hidden="true">⋯</span>
+            </summary>
+            <div className="absolute top-full right-0 z-10 mt-1 w-44 rounded-md border border-[#30363d] bg-[#161b22] p-1 shadow-lg">
+              <button
+                type="button"
+                className={MENU_ITEM_CLASS}
+                onClick={() => {
+                  closeActionMenu();
+                  handleAddCard();
+                }}
+              >
+                직접 추가
+              </button>
+              {LOCAL_SYNC && (
+                <button
+                  type="button"
+                  className={MENU_ITEM_CLASS}
+                  disabled={isSyncing}
+                  onClick={() => {
+                    closeActionMenu();
+                    handleDemoSync();
+                  }}
+                >
+                  예시 과제 불러오기
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${MENU_ITEM_CLASS} text-[#ff9492]`}
+                disabled={isSyncing}
+                onClick={() => {
+                  closeActionMenu();
+                  handleRequestReset();
+                }}
+              >
+                보드 초기화
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -324,26 +312,16 @@ export default function App() {
         </div>
       )}
 
-      <LmsSummaryBar
-        cards={board.cards}
-        lastSyncedAt={board.lastSyncedAt}
-        isUrgentFilterActive={filters.onlyUrgent}
-        onToggleUrgentFilter={handleToggleUrgentFilter}
-      />
-
       <FilterBar
         filters={filters}
         courses={availableCourses}
         onFilterChange={setFilters}
-        totalCount={board.cards.length}
-        filteredCount={filteredCards.length}
       />
 
       <Board
         columns={board.columns}
         cards={filteredCards}
         onCardMove={handleCardMove}
-        onAddCard={handleAddCard}
         onEditCard={handleEditCard}
         onDeleteCard={handleRequestDelete}
       />
