@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { Lock } from "lucide-react";
 import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../utils/data";
+import { isLmsCard, isLmsSubmittedCard } from "../utils/cardRules";
 
 const FIELD_LABEL = "block text-sm font-medium text-[#c9d1d9]";
 const FIELD_INPUT =
@@ -7,6 +9,8 @@ const FIELD_INPUT =
 
 export default function CardModal({ card, column, courses, onSave, onClose }) {
   const isEditing = Boolean(card?.id);
+  const isLms = isLmsCard(card);
+  const isLmsSubmitted = isLmsSubmittedCard(card);
   const titleRef = useRef(null);
 
   const initialColumn = card?.column || column || "시작 전";
@@ -55,7 +59,7 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
           : fromDateTimeLocalValue(form.dueDateLocal),
     };
 
-    if (isEditing && form.submitted !== initialSubmitted) {
+    if (isEditing && !isLms && form.submitted !== initialSubmitted) {
       changes.submitted = form.submitted;
       changes.column = form.submitted
         ? "제출 완료"
@@ -144,15 +148,37 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
           </div>
 
           {isEditing && (
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-[#c9d1d9]">
-              <input
-                className="size-4 accent-[#58a6ff]"
-                type="checkbox"
-                checked={form.submitted}
-                onChange={(e) => setForm({ ...form, submitted: e.target.checked })}
-              />
-              <span>제출 완료</span>
-            </label>
+            <div>
+              <label
+                className={`flex min-h-10 items-center gap-2 text-sm ${
+                  isLms ? "cursor-not-allowed text-[#8b949e]" : "cursor-pointer text-[#c9d1d9]"
+                }`}
+              >
+                <input
+                  className="size-4 accent-[#58a6ff] disabled:cursor-not-allowed"
+                  type="checkbox"
+                  checked={isLms ? isLmsSubmitted : form.submitted}
+                  disabled={isLms}
+                  onChange={(e) => {
+                    if (isLms) return;
+                    setForm({ ...form, submitted: e.target.checked });
+                  }}
+                />
+                <span>
+                  {isLms ? "제출 완료 (LMS 동기화로만 자동 반영)" : "제출 완료"}
+                </span>
+              </label>
+              {isLms && (
+                <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-[#f2cc60]">
+                  <Lock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isLmsSubmitted
+                      ? "LMS에서 제출이 확인된 과제입니다. 수동으로 미제출 상태로 되돌릴 수 없습니다."
+                      : "LMS 연동 미제출 과제는 수동 완료 처리할 수 없습니다. LMS 제출 후 동기화 시 자동 이동합니다."}
+                  </span>
+                </p>
+              )}
+            </div>
           )}
 
           <div className="flex justify-end gap-2">
