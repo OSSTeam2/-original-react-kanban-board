@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Column from "./Column";
 import { useDragAndDrop } from "../hooks/useDragAndDrop";
 import { evaluateCardMove } from "../utils/cardRules";
@@ -24,6 +24,8 @@ export default function Board({
 }) {
   const mobile = useSyncExternalStore(subscribeToMobileLayout, isMobileLayout);
   const [selectedColumn, setSelectedColumn] = useState(columns[0]);
+  const [pendingFocusCardId, setPendingFocusCardId] = useState(null);
+  const boardRef = useRef(null);
   const activeColumn = columns.includes(selectedColumn) ? selectedColumn : columns[0];
   const boardId = useId();
   const {
@@ -36,6 +38,39 @@ export default function Board({
     handleDrop,
   } = useDragAndDrop(onCardMove);
   const draggedCard = draggedCardId ? cards.find((c) => c.id === draggedCardId) : null;
+
+  function handleQuickMove(cardId, targetColumn) {
+    const targetCard = cards.find((card) => card.id === cardId);
+    const evaluation = targetCard ? evaluateCardMove(targetCard, targetColumn) : null;
+
+    onCardMove(cardId, targetColumn);
+
+    if (evaluation?.allowed) {
+      if (mobile) {
+        setSelectedColumn(targetColumn);
+      }
+      setPendingFocusCardId(cardId);
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingFocusCardId) return;
+
+    const movedCard = cards.find((card) => card.id === pendingFocusCardId);
+    if (movedCard && mobile && movedCard.column !== activeColumn) {
+      return;
+    }
+
+    const cardEl = Array.from(
+      boardRef.current?.querySelectorAll("[data-card-id]") ?? []
+    ).find((el) => el.dataset.cardId === pendingFocusCardId);
+
+    if (cardEl) {
+      cardEl.focus();
+      cardEl.scrollIntoView?.({ block: "nearest" });
+    }
+    setPendingFocusCardId(null);
+  }, [pendingFocusCardId, cards, activeColumn, mobile]);
 
   function handleTabKeyDown(event, index) {
     let nextIndex;
@@ -62,7 +97,7 @@ export default function Board({
   }
 
   return (
-    <main className="grid content-start gap-4">
+    <main ref={boardRef} className="grid content-start gap-4">
       {mobile && (
         <div role="tablist" aria-label="과제 진행 상태" className="grid grid-cols-3 gap-2">
           {columns.map((name, index) => {
@@ -128,7 +163,7 @@ export default function Board({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                onQuickMove={onCardMove}
+                onQuickMove={handleQuickMove}
                 onEditCard={onEditCard}
                 onDeleteCard={onDeleteCard}
               />

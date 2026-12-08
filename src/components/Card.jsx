@@ -55,7 +55,8 @@ export default function Card({
 
   return (
     <article
-      className={`card group ${isDragging ? "dragging" : ""}`}
+      className={`card group focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
+      data-card-id={card.id}
       draggable
       onDragStart={(e) => onDragStart(e, card.id)}
       onDragEnd={onDragEnd}
