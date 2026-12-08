@@ -1,4 +1,12 @@
-import { ArrowUpRight, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Lock,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import {
   LABEL_COLORS,
   PRIORITY_COLORS,
@@ -6,6 +14,12 @@ import {
   getCourseColor,
   getDueStatus,
 } from "../utils/data";
+import {
+  isSafeHttpUrl,
+  isLmsCard,
+  isLmsSubmittedCard,
+  getQuickMoveActions,
+} from "../utils/cardRules";
 
 const DEADLINE_TONES = {
   overdue: "font-semibold text-[#ff7b72]",
@@ -17,20 +31,20 @@ const DEADLINE_TONES = {
 const ACTION_BUTTON =
   "inline-flex size-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[#a8b4c2] hover:bg-[#30363d] hover:text-[#e6edf3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 pointer-coarse:size-11";
 
-function isSafeHttpUrl(url) {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
-export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, isDragging }) {
+export default function Card({
+  card,
+  onDragStart,
+  onDragEnd,
+  onQuickMove,
+  onEdit,
+  onDelete,
+  isDragging,
+}) {
   const course = card.course || "기타 과목";
   const courseColor = getCourseColor(course);
-  const isImported = card.source === "lms" || card.source === "demo" || Boolean(card.lmsId);
+  const isImported = isLmsCard(card);
+  const isLmsSubmitted = isLmsSubmittedCard(card);
+  const quickMoveActions = getQuickMoveActions(card);
   const isDemo = card.source === "demo" || card.lmsId?.startsWith("demo-");
   const hasLink = !isDemo && isSafeHttpUrl(card.lmsUrl);
   const showSource = !isImported || !hasLink;
@@ -41,7 +55,8 @@ export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, i
 
   return (
     <article
-      className={`card group ${isDragging ? "dragging" : ""}`}
+      className={`card group focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
+      data-card-id={card.id}
       draggable
       onDragStart={(e) => onDragStart(e, card.id)}
       onDragEnd={onDragEnd}
@@ -142,6 +157,48 @@ export default function Card({ card, onDragStart, onDragEnd, onEdit, onDelete, i
           </a>
         )}
       </div>
+
+      {isLmsSubmitted ? (
+        <div
+          className="mt-2.5 flex items-center gap-1.5 border-t border-[#21262d] pt-2 text-[0.72rem] font-medium text-[#7ee787]"
+          title="LMS 동기화로 제출이 확인되어 수동 변경이 잠겨 있습니다"
+        >
+          <Lock size={12} className="shrink-0" aria-hidden="true" />
+          <span>LMS 제출 확인됨 · 수동 변경 잠금</span>
+        </div>
+      ) : (
+        onQuickMove &&
+        quickMoveActions.length > 0 && (
+          <div
+            className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#21262d] pt-2"
+            aria-label="빠른 상태 이동"
+          >
+            {quickMoveActions.map((action) => (
+              <button
+                key={action.targetColumn}
+                type="button"
+                className={
+                  action.blocked
+                    ? "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#d29922]/50 bg-[#382815]/50 px-2 py-1 text-[0.72rem] font-medium text-[#f2cc60] transition-colors hover:border-[#f2cc60] hover:bg-[#382815] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#f2cc60] pointer-coarse:min-h-10 pointer-coarse:px-2.5"
+                    : "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-[#30363d] bg-[#161b22] px-2 py-1 text-[0.72rem] font-medium text-[#c9d1d9] transition-colors hover:border-[#58a6ff] hover:bg-[#1f3f62]/40 hover:text-[#79c0ff] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#58a6ff] pointer-coarse:min-h-10 pointer-coarse:px-2.5"
+                }
+                onClick={() => onQuickMove(card.id, action.targetColumn)}
+                title={
+                  action.blocked
+                    ? "LMS 미제출 과제는 LMS에서 제출 후 동기화 시 자동으로 이동합니다"
+                    : `${action.targetColumn} 컬럼으로 이동`
+                }
+              >
+                {action.direction === "back" && <ArrowLeft size={12} aria-hidden="true" />}
+                {action.direction === "locked" && <Lock size={11} aria-hidden="true" />}
+                <span>{action.label}</span>
+                {action.direction === "forward" && <ArrowRight size={12} aria-hidden="true" />}
+                {action.direction === "done" && <Check size={12} aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        )
+      )}
     </article>
   );
 }

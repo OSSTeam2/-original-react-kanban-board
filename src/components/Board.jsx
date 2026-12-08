@@ -1,6 +1,7 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Column from "./Column";
 import { useDragAndDrop } from "../hooks/useDragAndDrop";
+import { evaluateCardMove } from "../utils/cardRules";
 
 const MOBILE_BOARD_QUERY = "(max-width: 768px)";
 
@@ -23,6 +24,8 @@ export default function Board({
 }) {
   const mobile = useSyncExternalStore(subscribeToMobileLayout, isMobileLayout);
   const [selectedColumn, setSelectedColumn] = useState(columns[0]);
+  const [pendingFocusCardId, setPendingFocusCardId] = useState(null);
+  const boardRef = useRef(null);
   const activeColumn = columns.includes(selectedColumn) ? selectedColumn : columns[0];
   const boardId = useId();
   const {
@@ -34,6 +37,40 @@ export default function Board({
     handleDragLeave,
     handleDrop,
   } = useDragAndDrop(onCardMove);
+  const draggedCard = draggedCardId ? cards.find((c) => c.id === draggedCardId) : null;
+
+  function handleQuickMove(cardId, targetColumn) {
+    const targetCard = cards.find((card) => card.id === cardId);
+    const evaluation = targetCard ? evaluateCardMove(targetCard, targetColumn) : null;
+
+    onCardMove(cardId, targetColumn);
+
+    if (evaluation?.allowed) {
+      if (mobile) {
+        setSelectedColumn(targetColumn);
+      }
+      setPendingFocusCardId(cardId);
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingFocusCardId) return;
+
+    const movedCard = cards.find((card) => card.id === pendingFocusCardId);
+    if (movedCard && mobile && movedCard.column !== activeColumn) {
+      return;
+    }
+
+    const cardEl = Array.from(
+      boardRef.current?.querySelectorAll("[data-card-id]") ?? []
+    ).find((el) => el.dataset.cardId === pendingFocusCardId);
+
+    if (cardEl) {
+      cardEl.focus();
+      cardEl.scrollIntoView?.({ block: "nearest" });
+    }
+    setPendingFocusCardId(null);
+  }, [pendingFocusCardId, cards, activeColumn, mobile]);
 
   function handleTabKeyDown(event, index) {
     let nextIndex;
@@ -60,11 +97,12 @@ export default function Board({
   }
 
   return (
-    <main className="grid content-start gap-4">
+    <main ref={boardRef} className="grid content-start gap-4">
       {mobile && (
         <div role="tablist" aria-label="과제 진행 상태" className="grid grid-cols-3 gap-2">
           {columns.map((name, index) => {
             const active = name === activeColumn;
+            const count = cards.filter((card) => card.column === name).length;
 
             return (
               <button
@@ -75,11 +113,14 @@ export default function Board({
                 aria-controls={`${boardId}-panel-${index}`}
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
-                className="min-h-11 cursor-pointer rounded-md border border-[#30363d] bg-[#161b22] text-sm font-semibold text-[#c9d1d9] aria-selected:border-[#58a6ff] aria-selected:bg-[#1f3f62] aria-selected:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#58a6ff]"
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[#30363d] bg-[#161b22] px-2 text-sm font-semibold text-[#c9d1d9] aria-selected:border-[#58a6ff] aria-selected:bg-[#1f3f62] aria-selected:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#58a6ff]"
                 onClick={() => setSelectedColumn(name)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
-                {name}
+                <span className="truncate">{name}</span>
+                <span className="rounded-full bg-[#30363d]/80 px-1.5 py-0.5 text-xs leading-none font-semibold text-[#e6edf3]">
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -87,32 +128,48 @@ export default function Board({
       )}
 
       <div className={mobile ? "grid grid-cols-1" : "grid grid-cols-3 items-start gap-4"}>
-        {columns.map((name, index) => (
-          <div
-            key={name}
-            id={mobile ? `${boardId}-panel-${index}` : undefined}
-            role={mobile ? "tabpanel" : undefined}
-            aria-labelledby={mobile ? `${boardId}-tab-${index}` : undefined}
-            tabIndex={mobile ? 0 : undefined}
-            hidden={mobile && name !== activeColumn}
-            className="min-w-0"
-          >
-            <Column
-              name={name}
-              mobile={mobile}
-              cards={cards.filter((card) => card.column === name)}
-              isDropTarget={dragOverColumn === name}
-              draggedCardId={draggedCardId}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onEditCard={onEditCard}
-              onDeleteCard={onDeleteCard}
-            />
-          </div>
-        ))}
+        {columns.map((name, index) => {
+          const dropEvaluation = draggedCard ? evaluateCardMove(draggedCard, name) : null;
+          const isLockedColumn = Boolean(
+            draggedCard &&
+              dropEvaluation &&
+              !dropEvaluation.allowed &&
+              dropEvaluation.code !== "SAME_COLUMN"
+          );
+          const isDropTarget = dragOverColumn === name && Boolean(dropEvaluation?.allowed);
+          const isDropBlocked = dragOverColumn === name && isLockedColumn;
+
+          return (
+            <div
+              key={name}
+              id={mobile ? `${boardId}-panel-${index}` : undefined}
+              role={mobile ? "tabpanel" : undefined}
+              aria-labelledby={mobile ? `${boardId}-tab-${index}` : undefined}
+              tabIndex={mobile ? 0 : undefined}
+              hidden={mobile && name !== activeColumn}
+              className="min-w-0"
+            >
+              <Column
+                name={name}
+                mobile={mobile}
+                cards={cards.filter((card) => card.column === name)}
+                isDropTarget={isDropTarget}
+                isDropBlocked={isDropBlocked}
+                isLockedColumn={isLockedColumn}
+                lockMessage={isLockedColumn ? dropEvaluation.reason : ""}
+                draggedCardId={draggedCardId}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onQuickMove={handleQuickMove}
+                onEditCard={onEditCard}
+                onDeleteCard={onDeleteCard}
+              />
+            </div>
+          );
+        })}
       </div>
     </main>
   );
