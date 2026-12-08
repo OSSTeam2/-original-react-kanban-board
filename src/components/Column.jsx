@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import Card from "./Card";
 import { COLUMN_META } from "../utils/data";
 
@@ -6,12 +7,16 @@ export default function Column({
   mobile,
   cards,
   isDropTarget,
+  isDropBlocked,
+  isLockedColumn,
+  lockMessage,
   draggedCardId,
   onDragStart,
   onDragEnd,
   onDragOver,
   onDragLeave,
   onDrop,
+  onQuickMove,
   onEditCard,
   onDeleteCard,
 }) {
@@ -20,9 +25,18 @@ export default function Column({
     emptyText: "등록된 카드가 없습니다.",
   };
 
+  const columnClassName = [
+    "column",
+    isDropTarget ? "drop-target" : "",
+    isDropBlocked ? "!border-dashed !border-[#f85149] !bg-[#f85149]/10" : "",
+    isLockedColumn && !isDropBlocked ? "!border-[#d29922]/45" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <section
-      className={`column ${isDropTarget ? "drop-target" : ""}`}
+      className={columnClassName}
       onDragOver={(e) => onDragOver(e, name)}
       onDragLeave={onDragLeave}
       onDrop={(e) => onDrop(e, name)}
@@ -33,9 +47,25 @@ export default function Column({
         <div className="column-title-wrap">
           <span className="column-dot" style={{ background: meta.accent }} />
           <h2 className="column-title">{name}</h2>
+          {isLockedColumn && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#d29922]/45 bg-[#382815] px-2 py-0.5 text-[0.66rem] font-semibold text-[#f2cc60]">
+              <Lock size={10} aria-hidden="true" />
+              이동 제한
+            </span>
+          )}
         </div>
         <span className="column-count">{cards.length}</span>
       </div>
+
+      {isDropBlocked && (
+        <div
+          className="mb-2.5 flex items-start gap-1.5 rounded-md border border-[#f85149]/50 bg-[#f85149]/15 px-2.5 py-2 text-xs leading-snug text-[#ffa198]"
+          role="status"
+        >
+          <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{lockMessage || "이 컬럼으로는 직접 이동할 수 없습니다."}</span>
+        </div>
+      )}
 
       <div className="column-cards">
         {cards.length === 0 ? (
@@ -50,6 +80,7 @@ export default function Column({
               isDragging={card.id === draggedCardId}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
+              onQuickMove={onQuickMove}
               onEdit={onEditCard}
               onDelete={onDeleteCard}
             />
