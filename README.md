@@ -40,7 +40,7 @@
 
 ```bash
 git clone https://github.com/OSSTeam2/-original-react-kanban-board.git
-cd -original-react-kanban-board
+cd ./-original-react-kanban-board
 npm install
 npm run dev
 ```
