@@ -145,7 +145,7 @@ export function formatDueDate(isoString) {
   return `${month}/${day}(${weekday}) ${hh}:${mm}`;
 }
 
-export function getDueStatus(dueDate, submitted = false) {
+export function getDueStatus(dueDate, submitted = false, nowMs = Date.now()) {
   const formattedDate = formatDueDate(dueDate);
   if (submitted) {
     return {
@@ -174,7 +174,7 @@ export function getDueStatus(dueDate, submitted = false) {
     };
   }
 
-  const diffMs = dueMs - Date.now();
+  const diffMs = dueMs - nowMs;
   const diffHours = diffMs / 3600000;
 
   if (diffMs < 0) {
@@ -215,10 +215,12 @@ export function getDueStatus(dueDate, submitted = false) {
   };
 }
 
-export function isUrgentCard(card) {
+export function isUrgentCard(card, thresholdHours = 48, nowMs = Date.now()) {
   const submitted = card.submitted || card.column === "제출 완료";
-  const { diffHours } = getDueStatus(card.dueDate, submitted);
-  return diffHours >= 0 && diffHours <= 48;
+  const safeHours =
+    Number.isFinite(thresholdHours) && thresholdHours > 0 ? thresholdHours : 48;
+  const { diffHours } = getDueStatus(card.dueDate, submitted, nowMs);
+  return diffHours >= 0 && diffHours <= safeHours;
 }
 
 export function toDateTimeLocalValue(isoString) {

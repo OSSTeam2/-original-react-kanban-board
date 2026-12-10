@@ -6,6 +6,8 @@ export default function Column({
   name,
   mobile,
   cards,
+  urgentThresholdHours,
+  nowMs,
   isDropTarget,
   isDropBlocked,
   isLockedColumn,
@@ -77,6 +79,8 @@ export default function Column({
             <Card
               key={card.id}
               card={card}
+              urgentThresholdHours={urgentThresholdHours}
+              nowMs={nowMs}
               isDragging={card.id === draggedCardId}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}

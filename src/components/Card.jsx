@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  Clock,
   Lock,
   Pencil,
   Trash2,
@@ -33,6 +34,8 @@ const ACTION_BUTTON =
 
 export default function Card({
   card,
+  urgentThresholdHours = 48,
+  nowMs,
   onDragStart,
   onDragEnd,
   onQuickMove,
@@ -44,18 +47,24 @@ export default function Card({
   const courseColor = getCourseColor(course);
   const isImported = isLmsCard(card);
   const isLmsSubmitted = isLmsSubmittedCard(card);
+  const isSubmitted = Boolean(card.submitted || card.column === "제출 완료");
   const quickMoveActions = getQuickMoveActions(card);
   const isDemo = card.source === "demo" || card.lmsId?.startsWith("demo-");
   const hasLink = !isDemo && isSafeHttpUrl(card.lmsUrl);
   const showSource = !isImported || !hasLink;
-  const dueStatus = getDueStatus(card.dueDate, card.submitted || card.column === "제출 완료");
-  const isDueSoon = dueStatus.diffHours >= 0 && dueStatus.diffHours <= 48;
-  const deadlineTone = DEADLINE_TONES[isDueSoon ? "upcoming" : dueStatus.urgency] ?? DEADLINE_TONES.normal;
-  const showStatus = isDueSoon || dueStatus.urgency === "overdue" || dueStatus.urgency === "submitted";
+  const dueStatus = getDueStatus(card.dueDate, isSubmitted, nowMs);
+  const isDueSoon =
+    dueStatus.diffHours >= 0 && dueStatus.diffHours <= urgentThresholdHours;
+  const deadlineTone =
+    DEADLINE_TONES[isDueSoon ? "upcoming" : dueStatus.urgency] ?? DEADLINE_TONES.normal;
+  const showStatus =
+    !isDueSoon && (dueStatus.urgency === "overdue" || dueStatus.urgency === "submitted");
 
   return (
     <article
-      className={`card group focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
+      className={`card group focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${
+        isDueSoon ? "!border-[#d29922]/65" : ""
+      } ${isDragging ? "dragging" : ""}`}
       data-card-id={card.id}
       draggable
       onDragStart={(e) => onDragStart(e, card.id)}
@@ -138,17 +147,26 @@ export default function Card({
         </div>
       )}
 
-      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
-        <span className={`text-xs ${deadlineTone}`} title={card.dueDate || "마감일 미정"}>
-          {showStatus && `${dueStatus.label} · `}
-          {dueStatus.formattedDate}
-        </span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" title={card.dueDate || "마감일 미정"}>
+          {isDueSoon && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#d29922]/60 bg-[#382815] px-1.5 py-0.5 text-[0.68rem] leading-none font-bold text-[#ffba74]">
+              <Clock size={10} aria-hidden="true" />
+              {dueStatus.label}
+            </span>
+          )}
+          <span className={`text-xs ${deadlineTone}`}>
+            {showStatus && `${dueStatus.label} · `}
+            {dueStatus.formattedDate}
+          </span>
+        </div>
+
         {hasLink && (
           <a
             href={card.lmsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-7 items-center gap-1 justify-self-end rounded-sm text-xs font-semibold whitespace-nowrap text-[#79b8ff] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 pointer-coarse:min-h-11"
+            className="inline-flex min-h-7 items-center gap-1 rounded-sm text-xs font-semibold whitespace-nowrap text-[#79b8ff] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 pointer-coarse:min-h-10"
             onClick={(e) => e.stopPropagation()}
             title="새 탭에서 열기"
           >
