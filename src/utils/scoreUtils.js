@@ -37,10 +37,13 @@ export function getCardScoreInfo(card) {
       return {
         status: "graded",
         label: `${scoreText} / ${possibleText}점`,
+        scoreText,
+        possibleText,
+        percent: Math.round(ratio * 100),
         tone: ratio >= 0.8 ? "high" : ratio >= 0.6 ? "mid" : "low",
       };
     }
-    return { status: "graded", label: `${scoreText}점`, tone: "high" };
+    return { status: "graded", label: `${scoreText}점`, scoreText, possibleText: "", percent: null, tone: "high" };
   }
 
   if (isSubmitted && isLmsCard(card)) {
@@ -64,10 +67,12 @@ export function getCardScoreInfo(card) {
 
 /**
  * 현재 필터링된 카드 목록 기준 누적 획득 점수 요약
+ * - Canvas 최종 성적에 미반영(omitFromFinalGrade === true)되는 연습/비반영 과제는 합산에서 제외한다.
  */
 export function summarizeCardScores(cards) {
   let gradedCount = 0;
   let pendingCount = 0;
+  let omittedCount = 0;
   let earnedPoints = 0;
   let possiblePoints = 0;
 
@@ -76,6 +81,11 @@ export function summarizeCardScores(cards) {
     const hasScore = typeof card.score === "number" && Number.isFinite(card.score);
     const hasPoints = typeof card.pointsPossible === "number" && card.pointsPossible > 0;
     const isSubmitted = Boolean(card.submitted || card.column === "제출 완료");
+
+    if (card.omitFromFinalGrade) {
+      if (hasScore) omittedCount += 1;
+      continue;
+    }
 
     if (hasScore && hasPoints) {
       gradedCount += 1;
@@ -94,6 +104,7 @@ export function summarizeCardScores(cards) {
   return {
     gradedCount,
     pendingCount,
+    omittedCount,
     earnedPoints: roundedEarned,
     possiblePoints: roundedPossible,
     percentage,

@@ -68,8 +68,13 @@ export function syncLmsCards(existingCards, incomingLmsItems) {
       score: incoming.score !== undefined ? incoming.score : existing.score ?? null,
       grade: incoming.grade !== undefined ? incoming.grade : existing.grade ?? "",
       gradingType: incoming.gradingType ?? existing.gradingType ?? "points",
+      omitFromFinalGrade:
+        incoming.omitFromFinalGrade !== undefined
+          ? Boolean(incoming.omitFromFinalGrade)
+          : Boolean(existing.omitFromFinalGrade),
       late: incoming.late !== undefined ? Boolean(incoming.late) : Boolean(existing.late),
       submitted: Boolean(incoming.submitted),
+      submittedAt: incoming.submittedAt !== undefined ? incoming.submittedAt : existing.submittedAt ?? "",
       source: "lms",
       column: nextColumn,
     };
@@ -116,10 +121,12 @@ export function mapCanvasAssignmentToLmsItem(course, assignment) {
     course: course?.name || "미분류 과목",
     dueDate: assignment?.due_at || "",
     submitted: isSubmitted,
+    submittedAt: submission?.submitted_at || "",
     pointsPossible,
     score,
     grade: typeof submission?.grade === "string" ? submission.grade : "",
     gradingType: assignment?.grading_type || "points",
+    omitFromFinalGrade: Boolean(assignment?.omit_from_final_grade),
     late: Boolean(submission?.late),
     lmsUrl: assignment?.html_url || "",
     source: "lms",

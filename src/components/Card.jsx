@@ -12,6 +12,7 @@ import {
   LABEL_COLORS,
   PRIORITY_COLORS,
   PRIORITY_LABELS,
+  formatDueDate,
   getCourseColor,
   getDueStatus,
 } from "../utils/data";
@@ -58,15 +59,17 @@ export default function Card({
   const isDemo = card.source === "demo" || card.lmsId?.startsWith("demo-");
   const hasLink = !isDemo && isSafeHttpUrl(card.lmsUrl);
   const showSource = !isImported || !hasLink;
-  const dueStatus = getDueStatus(card.dueDate, card.submitted || card.column === "제출 완료");
+  const isSubmitted = Boolean(card.submitted || card.column === "제출 완료");
+  const dueStatus = getDueStatus(card.dueDate, isSubmitted);
   const isDueSoon = dueStatus.diffHours >= 0 && dueStatus.diffHours <= 48;
   const deadlineTone = DEADLINE_TONES[isDueSoon ? "upcoming" : dueStatus.urgency] ?? DEADLINE_TONES.normal;
-  const showStatus = isDueSoon || dueStatus.urgency === "overdue" || dueStatus.urgency === "submitted";
+  const showStatus = isDueSoon || dueStatus.urgency === "overdue";
   const scoreInfo = getCardScoreInfo(card);
+  const submittedTimeText = card.submittedAt ? formatDueDate(card.submittedAt) : "";
 
   return (
     <article
-      className={`card group focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
+      className={`card group relative overflow-hidden focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
       data-card-id={card.id}
       draggable
       onDragStart={(e) => onDragStart(e, card.id)}
@@ -75,7 +78,18 @@ export default function Card({
       role="listitem"
       aria-label={`${course} ${card.title}, 마감 상태 ${dueStatus.label}`}
     >
-      <div className="card-top">
+      {isSubmitted && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-2.5 right-2.5 z-[1] -rotate-12 select-none rounded-md border-2 border-[#3fb950]/80 bg-[#12261e]/90 px-2.5 py-0.5 text-[0.82rem] leading-tight font-black tracking-wide text-[#7ee787] shadow-[inset_0_0_0_1px_rgba(126,231,135,0.28)] ${
+            !isImported ? "transition-opacity group-hover:opacity-15 group-focus-within:opacity-15" : ""
+          }`}
+        >
+          제출완!
+        </span>
+      )}
+
+      <div className={`card-top ${isSubmitted ? "pr-20" : ""}`}>
         <div className="card-top-left">
           <span
             className="min-w-0 truncate rounded-full border border-solid px-[0.48rem] py-[0.12rem] text-[0.68rem] font-semibold"
@@ -96,7 +110,7 @@ export default function Card({
         </div>
 
         {!isImported && (
-          <div className="flex shrink-0 gap-1 transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+          <div className="relative z-10 flex shrink-0 gap-1 transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
             <button
               type="button"
               className={ACTION_BUTTON}
@@ -123,7 +137,56 @@ export default function Card({
 
       {card.description && <p className="card-desc">{card.description}</p>}
 
-      {(card.labels?.length > 0 || showSource || scoreInfo || card.late) && (
+      {scoreInfo?.status === "graded" && (
+        <div
+          className={`mb-2 flex items-baseline justify-between gap-2 rounded-lg border px-3 py-1.5 ${SCORE_TONES[scoreInfo.tone]}`}
+          title={
+            card.omitFromFinalGrade
+              ? "최종 성적 계산에서 제외되는 과제입니다"
+              : "LMS 채점 점수"
+          }
+        >
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold opacity-90">
+            <Award size={14} aria-hidden="true" />
+            <span>점수</span>
+            {card.omitFromFinalGrade && (
+              <span className="rounded bg-black/25 px-1.5 py-0.5 text-[0.65rem] font-medium">
+                성적 미반영
+              </span>
+            )}
+          </span>
+          <span className="inline-flex items-baseline gap-1 tabular-nums">
+            {scoreInfo.scoreText ? (
+              <>
+                <strong className="text-lg leading-none font-extrabold">
+                  {scoreInfo.scoreText}
+                </strong>
+                {scoreInfo.possibleText ? (
+                  <span className="text-xs font-semibold opacity-80">
+                    / {scoreInfo.possibleText}점
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold opacity-80">점</span>
+                )}
+                {typeof scoreInfo.percent === "number" && (
+                  <span className="ml-1 rounded-full bg-black/25 px-1.5 py-0.5 text-[0.68rem] font-bold">
+                    {scoreInfo.percent}%
+                  </span>
+                )}
+              </>
+            ) : (
+              <strong className="text-base leading-none font-extrabold">
+                {scoreInfo.label}
+              </strong>
+            )}
+          </span>
+        </div>
+      )}
+
+      {(card.labels?.length > 0 ||
+        showSource ||
+        (scoreInfo && scoreInfo.status !== "graded") ||
+        card.late) && (
         <div className="card-footer">
           <div className="card-labels">
             {card.labels?.map((label) => (
@@ -139,20 +202,26 @@ export default function Card({
               </span>
             ))}
           </div>
-          {(scoreInfo || card.late || showSource) && (
+          {((scoreInfo && scoreInfo.status !== "graded") || card.late || showSource) && (
             <div className="card-badges-right flex flex-wrap items-center justify-end gap-1">
               {card.late && (
                 <span className="rounded-full border border-[#f85149]/50 bg-[#3d1719] px-1.5 py-0.5 text-[0.64rem] font-semibold text-[#ffa198]">
                   지각
                 </span>
               )}
-              {scoreInfo && (
+              {scoreInfo && scoreInfo.status !== "graded" && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.66rem] font-semibold ${SCORE_TONES[scoreInfo.tone]}`}
-                  title={scoreInfo.status === "graded" ? "LMS 채점 점수" : scoreInfo.label}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
+                    scoreInfo.status === "pending" ? "text-xs" : "text-[0.68rem]"
+                  } ${SCORE_TONES[scoreInfo.tone]}`}
+                  title={
+                    card.omitFromFinalGrade
+                      ? "최종 성적 계산에서 제외되는 과제입니다"
+                      : scoreInfo.label
+                  }
                 >
-                  {scoreInfo.status === "graded" && <Award size={10} aria-hidden="true" />}
                   {scoreInfo.label}
+                  {card.omitFromFinalGrade && <span className="opacity-75">· 미반영</span>}
                 </span>
               )}
               {showSource && (
@@ -166,10 +235,21 @@ export default function Card({
       )}
 
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
-        <span className={`text-xs ${deadlineTone}`} title={card.dueDate || "마감일 미정"}>
-          {showStatus && `${dueStatus.label} · `}
-          {dueStatus.formattedDate}
-        </span>
+        {isSubmitted ? (
+          <span
+            className="text-[0.7rem] text-[#8b949e]"
+            title={card.dueDate ? `마감일: ${dueStatus.formattedDate}` : "제출 완료"}
+          >
+            {submittedTimeText
+              ? `제출 ${submittedTimeText}`
+              : `마감 ${dueStatus.formattedDate}`}
+          </span>
+        ) : (
+          <span className={`text-xs ${deadlineTone}`} title={card.dueDate || "마감일 미정"}>
+            {showStatus && `${dueStatus.label} · `}
+            {dueStatus.formattedDate}
+          </span>
+        )}
         {hasLink && (
           <a
             href={card.lmsUrl}

@@ -12,12 +12,19 @@ describe("Canvas API 점수 매핑 및 재동기화 갱신 (lmsSync)", () => {
       name: "1차 보고서",
       points_possible: 20,
       grading_type: "points",
-      submission: { workflow_state: "graded", score: 18.5, grade: "18.5", late: false },
+      submission: {
+        workflow_state: "graded",
+        score: 18.5,
+        grade: "18.5",
+        submitted_at: "2026-10-25T12:15:00Z",
+        late: false,
+      },
     });
 
     assert.equal(graded.pointsPossible, 20);
     assert.equal(graded.score, 18.5);
     assert.equal(graded.grade, "18.5");
+    assert.equal(graded.submittedAt, "2026-10-25T12:15:00Z");
     assert.equal(graded.late, false);
 
     const existing = createCard({
@@ -53,19 +60,48 @@ describe("카드별 점수 표시 및 누적 점수 요약 (scoreUtils)", () => 
     const possible = createCard({ title: "U", source: "lms", submitted: false, pointsPossible: 25, score: null });
     const manual = createCard({ title: "M", source: "manual", submitted: false });
 
-    assert.deepEqual(getCardScoreInfo(high), { status: "graded", label: "19 / 20점", tone: "high" });
-    assert.deepEqual(getCardScoreInfo(mid), { status: "graded", label: "14 / 20점", tone: "mid" });
-    assert.deepEqual(getCardScoreInfo(low), { status: "graded", label: "8 / 20점", tone: "low" });
+    assert.deepEqual(getCardScoreInfo(high), {
+      status: "graded",
+      label: "19 / 20점",
+      scoreText: "19",
+      possibleText: "20",
+      percent: 95,
+      tone: "high",
+    });
+    assert.deepEqual(getCardScoreInfo(mid), {
+      status: "graded",
+      label: "14 / 20점",
+      scoreText: "14",
+      possibleText: "20",
+      percent: 70,
+      tone: "mid",
+    });
+    assert.deepEqual(getCardScoreInfo(low), {
+      status: "graded",
+      label: "8 / 20점",
+      scoreText: "8",
+      possibleText: "20",
+      percent: 40,
+      tone: "low",
+    });
     assert.deepEqual(getCardScoreInfo(pass), { status: "graded", label: "통과 (Pass)", tone: "high" });
     assert.deepEqual(getCardScoreInfo(pending), { status: "pending", label: "채점 대기 · 15점", tone: "pending" });
     assert.deepEqual(getCardScoreInfo(possible), { status: "possible", label: "배점 25점", tone: "possible" });
     assert.equal(getCardScoreInfo(manual), null);
   });
 
-  it("summarizeCardScores는 채점 완료 누적 점수와 백분율, 채점 대기 건수를 정확히 집계한다", () => {
+  it("summarizeCardScores는 최종 성적 미반영(omitFromFinalGrade) 과제를 제외하고 누적 점수와 백분율을 정확히 집계한다", () => {
     const cards = [
       createCard({ title: "1", source: "lms", submitted: true, pointsPossible: 20, score: 18.5 }),
       createCard({ title: "2", source: "lms", submitted: true, pointsPossible: 30, score: 27 }),
+      createCard({
+        title: "미반영 연습과제",
+        source: "lms",
+        submitted: true,
+        pointsPossible: 100,
+        score: 0,
+        omitFromFinalGrade: true,
+      }),
       createCard({ title: "3", source: "lms", submitted: true, pointsPossible: 10, score: null }),
       createCard({ title: "4", source: "lms", submitted: false, pointsPossible: 20, score: null }),
     ];
@@ -73,6 +109,7 @@ describe("카드별 점수 표시 및 누적 점수 요약 (scoreUtils)", () => 
     assert.deepEqual(summarizeCardScores(cards), {
       gradedCount: 2,
       pendingCount: 1,
+      omittedCount: 1,
       earnedPoints: 45.5,
       possiblePoints: 50,
       percentage: 91,
