@@ -64,6 +64,11 @@ export function syncLmsCards(existingCards, incomingLmsItems) {
       lmsUrl: incoming.lmsUrl ?? existing.lmsUrl,
       labels: incoming.labels?.length ? incoming.labels : existing.labels,
       priority: incoming.priority ?? existing.priority,
+      pointsPossible: incoming.pointsPossible !== undefined ? incoming.pointsPossible : existing.pointsPossible ?? null,
+      score: incoming.score !== undefined ? incoming.score : existing.score ?? null,
+      grade: incoming.grade !== undefined ? incoming.grade : existing.grade ?? "",
+      gradingType: incoming.gradingType ?? existing.gradingType ?? "points",
+      late: incoming.late !== undefined ? Boolean(incoming.late) : Boolean(existing.late),
       submitted: Boolean(incoming.submitted),
       source: "lms",
       column: nextColumn,
@@ -87,11 +92,20 @@ export function syncLmsCards(existingCards, incomingLmsItems) {
  * syncLmsCards 입력 포맷으로 정규화한다.
  */
 export function mapCanvasAssignmentToLmsItem(course, assignment) {
-  const workflowState = assignment?.submission?.workflow_state || "unsubmitted";
+  const submission = assignment?.submission || null;
+  const workflowState = submission?.workflow_state || "unsubmitted";
   const isSubmitted =
     workflowState === "submitted" ||
     workflowState === "graded" ||
     workflowState === "pending_review";
+  const pointsPossible =
+    typeof assignment?.points_possible === "number" && Number.isFinite(assignment.points_possible)
+      ? assignment.points_possible
+      : null;
+  const score =
+    typeof submission?.score === "number" && Number.isFinite(submission.score)
+      ? submission.score
+      : null;
 
   return {
     lmsId: `canvas-${course?.id ?? "unknown"}-${assignment?.id ?? "unknown"}`,
@@ -102,6 +116,11 @@ export function mapCanvasAssignmentToLmsItem(course, assignment) {
     course: course?.name || "미분류 과목",
     dueDate: assignment?.due_at || "",
     submitted: isSubmitted,
+    pointsPossible,
+    score,
+    grade: typeof submission?.grade === "string" ? submission.grade : "",
+    gradingType: assignment?.grading_type || "points",
+    late: Boolean(submission?.late),
     lmsUrl: assignment?.html_url || "",
     source: "lms",
     labels: ["과제"],

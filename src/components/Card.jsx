@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Award,
   Check,
   Lock,
   Pencil,
@@ -20,6 +21,15 @@ import {
   isLmsSubmittedCard,
   getQuickMoveActions,
 } from "../utils/cardRules";
+import { getCardScoreInfo } from "../utils/scoreUtils";
+
+const SCORE_TONES = {
+  high: "border-[#238636]/60 bg-[#12261e] text-[#7ee787]",
+  mid: "border-[#d29922]/60 bg-[#382815] text-[#ffba74]",
+  low: "border-[#f85149]/60 bg-[#3d1719] text-[#ffa198]",
+  pending: "border-[#388bfd]/45 bg-[#152238] text-[#a5d6ff]",
+  possible: "border-[#30363d] bg-[#161b22] text-[#8b949e]",
+};
 
 const DEADLINE_TONES = {
   overdue: "font-semibold text-[#ff7b72]",
@@ -52,6 +62,7 @@ export default function Card({
   const isDueSoon = dueStatus.diffHours >= 0 && dueStatus.diffHours <= 48;
   const deadlineTone = DEADLINE_TONES[isDueSoon ? "upcoming" : dueStatus.urgency] ?? DEADLINE_TONES.normal;
   const showStatus = isDueSoon || dueStatus.urgency === "overdue" || dueStatus.urgency === "submitted";
+  const scoreInfo = getCardScoreInfo(card);
 
   return (
     <article
@@ -112,7 +123,7 @@ export default function Card({
 
       {card.description && <p className="card-desc">{card.description}</p>}
 
-      {(card.labels?.length > 0 || showSource) && (
+      {(card.labels?.length > 0 || showSource || scoreInfo || card.late) && (
         <div className="card-footer">
           <div className="card-labels">
             {card.labels?.map((label) => (
@@ -128,11 +139,27 @@ export default function Card({
               </span>
             ))}
           </div>
-          {showSource && (
-            <div className="card-badges-right">
-              <span className={`source-tag source-tag--${isImported ? "lms" : "manual"}`}>
-                {isImported ? "LMS" : "직접 추가"}
-              </span>
+          {(scoreInfo || card.late || showSource) && (
+            <div className="card-badges-right flex flex-wrap items-center justify-end gap-1">
+              {card.late && (
+                <span className="rounded-full border border-[#f85149]/50 bg-[#3d1719] px-1.5 py-0.5 text-[0.64rem] font-semibold text-[#ffa198]">
+                  지각
+                </span>
+              )}
+              {scoreInfo && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.66rem] font-semibold ${SCORE_TONES[scoreInfo.tone]}`}
+                  title={scoreInfo.status === "graded" ? "LMS 채점 점수" : scoreInfo.label}
+                >
+                  {scoreInfo.status === "graded" && <Award size={10} aria-hidden="true" />}
+                  {scoreInfo.label}
+                </span>
+              )}
+              {showSource && (
+                <span className={`source-tag source-tag--${isImported ? "lms" : "manual"}`}>
+                  {isImported ? "LMS" : "직접 추가"}
+                </span>
+              )}
             </div>
           )}
         </div>

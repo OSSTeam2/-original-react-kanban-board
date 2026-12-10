@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef } from "react";
-import { ArrowUpRight, Lock, X } from "lucide-react";
+import { ArrowUpRight, Award, Lock, X } from "lucide-react";
 import Board from "./components/Board";
 import FilterBar from "./components/FilterBar";
 import CardModal from "./components/CardModal";
@@ -21,6 +21,7 @@ import {
   isSafeHttpUrl,
 } from "./utils/cardRules";
 import { fetchMyLmsAssignments } from "./canvasApi";
+import { summarizeCardScores } from "./utils/scoreUtils";
 
 const INITIAL_FILTERS = {
   course: "all",
@@ -66,6 +67,11 @@ export default function App() {
         (Number.isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB);
     });
   }, [board.cards, filters]);
+
+  const scoreSummary = useMemo(
+    () => summarizeCardScores(filteredCards),
+    [filteredCards]
+  );
 
   // ── Card operations (F1 + F3-2) ────────────────────────────
   const handleCardMove = useCallback(
@@ -377,6 +383,32 @@ export default function App() {
         courses={availableCourses}
         onFilterChange={setFilters}
       />
+
+      {(scoreSummary.gradedCount > 0 || scoreSummary.pendingCount > 0) && (
+        <div
+          className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#30363d] bg-[#161b22] px-3 py-2 text-xs text-[#c9d1d9]"
+          aria-label="과제 점수 요약"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#e6edf3]">
+            <Award size={14} className="text-[#7ee787]" aria-hidden="true" />
+            {filters.course === "all" ? "전체 과목 성적" : `${filters.course} 성적`}
+          </span>
+          {scoreSummary.gradedCount > 0 && (
+            <span>
+              채점 완료 <strong>{scoreSummary.gradedCount}건</strong> · 누적 획득{" "}
+              <strong className="text-[#7ee787]">
+                {scoreSummary.earnedPoints} / {scoreSummary.possiblePoints}점
+              </strong>
+              {scoreSummary.percentage !== null && (
+                <span className="ml-1 text-[#a8b4c2]">({scoreSummary.percentage}%)</span>
+              )}
+            </span>
+          )}
+          {scoreSummary.pendingCount > 0 && (
+            <span className="text-[#a5d6ff]">채점 대기 {scoreSummary.pendingCount}건</span>
+          )}
+        </div>
+      )}
 
       <Board
         columns={board.columns}
