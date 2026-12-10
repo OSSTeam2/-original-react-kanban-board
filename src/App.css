@@ -354,11 +354,10 @@ body {
   background: #f85149;
 }
 
-/* ── FullCalendar Dark Theme Customization ─────────── */
+/* ── FullCalendar Dark Theme ──────────────────────── */
 .lms-fullcalendar {
   --fc-page-bg-color: #0d1117;
   --fc-neutral-bg-color: #161b22;
-  --fc-neutral-text-color: #8b949e;
   --fc-border-color: #30363d;
   --fc-today-bg-color: rgba(31, 111, 235, 0.14);
   --fc-list-event-hover-bg-color: #21262d;
@@ -369,60 +368,30 @@ body {
   --fc-button-hover-border-color: #58a6ff;
   --fc-button-active-bg-color: #1f3f62;
   --fc-button-active-border-color: #58a6ff;
-  --fc-event-border-color: #58a6ff;
   --fc-more-link-bg-color: rgba(88, 166, 255, 0.14);
   --fc-more-link-text-color: #79c0ff;
 }
 
 .lms-fullcalendar .fc {
   color: #e6edf3;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .lms-fullcalendar .fc-toolbar {
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-bottom: 1rem !important;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem !important;
 }
 
 .lms-fullcalendar .fc-toolbar-title {
-  font-size: 1.15rem !important;
+  font-size: 1.1rem !important;
   font-weight: 700;
-  color: #f0f6fc;
 }
 
 .lms-fullcalendar .fc-button {
-  font-size: 0.8rem !important;
+  font-size: 0.78rem !important;
   font-weight: 600;
-  padding: 0.42rem 0.72rem !important;
-  border-radius: 6px !important;
   box-shadow: none !important;
-}
-
-.lms-fullcalendar .fc-button-group > .fc-button {
-  border-radius: 0 !important;
-}
-
-.lms-fullcalendar .fc-button-group > .fc-button:first-child {
-  border-top-left-radius: 6px !important;
-  border-bottom-left-radius: 6px !important;
-}
-
-.lms-fullcalendar .fc-button-group > .fc-button:last-child {
-  border-top-right-radius: 6px !important;
-  border-bottom-right-radius: 6px !important;
-}
-
-.lms-fullcalendar .fc-button-active {
-  color: #ffffff !important;
-}
-
-.lms-fullcalendar .fc-col-header-cell {
-  background: #0d1117;
-  padding: 0.45rem 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #8b949e;
 }
 
 .lms-fullcalendar .fc-day-sun .fc-col-header-cell-cushion,
@@ -436,87 +405,43 @@ body {
 }
 
 .lms-fullcalendar .fc-daygrid-day-frame {
-  min-height: 112px;
-  padding: 2px;
+  min-height: 108px;
 }
 
 .lms-fullcalendar .fc-day-other {
   background: #090c11;
 }
 
-.lms-fullcalendar .fc-day-other .fc-daygrid-day-number {
-  color: #484f58 !important;
-}
-
-.lms-fullcalendar .fc-daygrid-day-number {
-  font-size: 0.78rem;
-  font-weight: 600;
-  padding: 4px 6px;
-}
-
 .lms-fullcalendar .fc-day-today .fc-daygrid-day-number {
   background: #1f6feb;
-  color: #ffffff !important;
+  color: #fff !important;
   border-radius: 9999px;
-  min-width: 1.55rem;
-  text-align: center;
+  padding: 2px 7px;
   margin: 3px;
-  padding: 2px 6px;
 }
 
 .lms-fullcalendar .lms-fc-event {
   border-width: 0 0 0 3px !important;
-  border-style: solid !important;
   border-radius: 5px !important;
   margin: 2px 3px !important;
   cursor: pointer;
-  transition: filter 0.15s, transform 0.12s;
-}
-
-.lms-fullcalendar .lms-fc-event:hover {
-  filter: brightness(1.16);
 }
 
 .lms-fullcalendar .lms-fc-event--submitted {
   opacity: 0.8;
 }
 
-.lms-fullcalendar .fc-daygrid-more-link {
-  font-size: 0.72rem;
-  font-weight: 600;
-  border-radius: 4px;
-  padding: 1px 5px;
-  margin: 2px 3px;
-}
-
 .lms-fullcalendar .fc-popover {
   background: #161b22 !important;
   border: 1px solid #30363d !important;
   border-radius: 10px !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
 }
 
-.lms-fullcalendar .fc-popover-header {
-  background: #0d1117 !important;
-  color: #e6edf3 !important;
-  border-bottom: 1px solid #30363d;
-  border-top-left-radius: 10px;
-  border-top-right-radius: 10px;
-}
-
-.lms-fullcalendar .fc-list-day-cushion {
-  background: #0d1117 !important;
-  color: #c9d1d9 !important;
-}
-
+.lms-fullcalendar .fc-popover-header,
+.lms-fullcalendar .fc-list-day-cushion,
 .lms-fullcalendar .fc-list-empty {
   background: #0d1117 !important;
-  color: #8b949e !important;
-}
-
-.lms-fullcalendar .fc-list-event-time {
-  color: #a8b4c2;
-  font-variant-numeric: tabular-nums;
+  color: #c9d1d9 !important;
 }
 
 /* ── Responsive ───────────────────────────────────── */
@@ -526,10 +451,6 @@ body {
   }
 
   .lms-fullcalendar .fc-daygrid-day-frame {
-    min-height: 74px;
-  }
-
-  .lms-fullcalendar .fc-toolbar-title {
-    font-size: 1rem !important;
+    min-height: 72px;
   }
 }
