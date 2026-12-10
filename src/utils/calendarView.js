@@ -57,6 +57,7 @@ export function mapCardsToFullCalendarEvents(cards, urgentThresholdHours = 48, n
       id: card.id,
       title: card.title,
       start: card.dueDate,
+      end: card.dueDate,
       allDay: false,
       display: "block",
       ...colors,

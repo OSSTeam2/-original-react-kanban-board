@@ -11,6 +11,7 @@ import { useDeadlineAlerts } from "./hooks/useDeadlineAlerts";
 import {
   getDefaultBoard,
   getDemoLmsItems,
+  resolveDemoBaseTime,
   createCard,
   generateId,
   COURSES,
@@ -191,14 +192,18 @@ export default function App() {
 
   // ── F3 기능 1: LMS 과제 예시 동기화 (사용자 배치 위치 보존) ───
   const handleDemoSync = useCallback(() => {
-    const syncedAt = new Date().toISOString();
+    const now = Date.now();
+    const syncedAt = new Date(now).toISOString();
     const savedDemoCard = board.cards.find((card) => card.lmsId?.startsWith("demo-"));
-    const demoStartedAt = board.demoStartedAt || savedDemoCard?.createdAt || syncedAt;
+    const demoStartedAt = resolveDemoBaseTime(
+      board.demoStartedAt || savedDemoCard?.createdAt,
+      now
+    );
     const incomingItems = getDemoLmsItems(demoStartedAt);
     const { cards, stats } = syncLmsCards(board.cards, incomingItems);
 
     setBoard((prev) => ({ ...prev, cards, demoStartedAt, lastSyncedAt: syncedAt }));
-    setNowMs(Date.now());
+    setNowMs(now);
     setSyncStatus({
       type: "success",
       message: `예시 LMS 동기화 완료 (신규 +${stats.added} · 갱신 ${stats.updated} · 위치 보존 ${stats.preserved}${

@@ -239,6 +239,20 @@ export function fromDateTimeLocalValue(localValue) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
+export function resolveDemoBaseTime(savedStartedAt, nowMs = Date.now()) {
+  if (!savedStartedAt) return new Date(nowMs).toISOString();
+  const saved = new Date(savedStartedAt);
+  const now = new Date(nowMs);
+  if (Number.isNaN(saved.getTime())) return now.toISOString();
+
+  const isSameLocalDay =
+    saved.getFullYear() === now.getFullYear() &&
+    saved.getMonth() === now.getMonth() &&
+    saved.getDate() === now.getDate();
+
+  return isSameLocalDay ? saved.toISOString() : now.toISOString();
+}
+
 export function getDemoLmsItems(startedAt = Date.now()) {
   function relativeDueIso(daysOffset, hour = 23, minute = 59) {
     const date = new Date(startedAt);
@@ -266,7 +280,7 @@ export function getDemoLmsItems(startedAt = Date.now()) {
       title: "[예시] Canvas REST API 호출 테스트 정리",
       description: "요청 URL, HTTP 상태코드, 민감정보가 마스킹된 JSON 응답 예시 작성",
       course: "오픈소스 스튜디오",
-      dueDate: relativeDueIso(2, 23, 59),
+      dueDate: relativeDueIso(3, 23, 59),
       submitted: false,
       lmsUrl: "",
       source: "lms",
@@ -305,7 +319,7 @@ export function getDemoLmsItems(startedAt = Date.now()) {
       title: "[예시] TCP 혼잡 제어 시뮬레이션 분석",
       description: "Wireshark 패킷 캡처 분석표 작성 및 그래프 첨부",
       course: "컴퓨터네트워크",
-      dueDate: relativeDueIso(4, 23, 59),
+      dueDate: relativeDueIso(5, 23, 59),
       submitted: false,
       lmsUrl: "",
       source: "lms",
@@ -318,7 +332,7 @@ export function getDemoLmsItems(startedAt = Date.now()) {
       title: "[예시] 동적 계획법(DP) 문제 풀이 5선",
       description: "점화식 유도 과정과 시간복잡도 분석 포함",
       course: "알고리즘",
-      dueDate: relativeDueIso(6, 23, 59),
+      dueDate: relativeDueIso(9, 23, 59),
       submitted: false,
       lmsUrl: "",
       source: "lms",
@@ -331,7 +345,7 @@ export function getDemoLmsItems(startedAt = Date.now()) {
       title: "[예시] 1차 오픈소스 탐색 및 선정 보고서",
       description: "후보 오픈소스 비교 및 LMS 칸반 보드 프로젝트 최종 선정 완료",
       course: "오픈소스 스튜디오",
-      dueDate: relativeDueIso(-3, 23, 59),
+      dueDate: relativeDueIso(-2, 23, 59),
       submitted: true,
       lmsUrl: "",
       source: "lms",

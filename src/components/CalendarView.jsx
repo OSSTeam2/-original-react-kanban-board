@@ -116,6 +116,8 @@ export default function CalendarView({
             }}
             events={events}
             eventDisplay="block"
+            defaultTimedEventDuration="00:00:00"
+            displayEventEnd={false}
             eventContent={renderEventContent}
             eventClick={(info) => {
               info.jsEvent?.preventDefault?.();

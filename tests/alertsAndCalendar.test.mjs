@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createCard, isUrgentCard } from "../src/utils/data.js";
+import { createCard, getDemoLmsItems, isUrgentCard, resolveDemoBaseTime } from "../src/utils/data.js";
 import {
   buildBrowserNotificationPayload,
   getAlertNotificationKey,
@@ -82,8 +82,26 @@ describe("FullCalendar 이벤트 매핑 (calendarView)", () => {
     assert.deepEqual(undated.map((c) => c.id), ["n"]);
     assert.deepEqual(counts, { total: 4, urgent: 1, overdue: 1, normal: 1, submitted: 1 });
     assert.equal(events[0].display, "block");
+    assert.equal(events[0].end, events[0].start);
     assert.equal(getCalendarCardTone(future, 48, BASE_NOW), "normal");
     assert.equal(getCalendarCardTone(future, 168, BASE_NOW), "urgent");
+  });
+
+  it("예시 과제는 오늘·며칠 뒤·다음 주 마감을 포함하고, 지난 날짜의 demoStartedAt은 오늘 기준으로 갱신된다", () => {
+    const items = getDemoLmsItems(BASE_NOW);
+    const unsubmittedOffsets = items
+      .filter((item) => !item.submitted)
+      .map((item) => Math.floor((Date.parse(item.dueDate) - BASE_NOW) / (24 * HOUR_MS)));
+
+    assert.ok(unsubmittedOffsets.some((d) => d === 0)); // 오늘 마감(임박 알림)
+    assert.ok(unsubmittedOffsets.some((d) => d >= 1 && d <= 5)); // 며칠 뒤 마감
+    assert.ok(unsubmittedOffsets.some((d) => d >= 7)); // 다음 주 마감
+
+    const sameDayMorning = new Date(2026, 11, 10, 9, 0, 0).toISOString();
+    assert.equal(resolveDemoBaseTime(sameDayMorning, BASE_NOW), sameDayMorning);
+
+    const lastWeek = new Date(2026, 11, 4, 10, 0, 0).toISOString();
+    assert.equal(resolveDemoBaseTime(lastWeek, BASE_NOW), new Date(BASE_NOW).toISOString());
   });
 
   it("현재 달에 일정이 없으면 가장 가까운 예정 과제의 날짜를 초기 달로 선택한다", () => {
