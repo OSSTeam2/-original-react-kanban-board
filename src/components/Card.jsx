@@ -67,6 +67,10 @@ export default function Card({
   const scoreInfo = getCardScoreInfo(card);
   const submittedTimeText = card.submittedAt ? formatDueDate(card.submittedAt) : "";
 
+  const hasTopStamp = isSubmitted || Boolean(card.late);
+  const topPaddingClass =
+    isSubmitted && card.late ? "pr-36" : hasTopStamp ? "pr-20" : "";
+
   return (
     <article
       className={`card group relative overflow-hidden focus:outline-2 focus:outline-offset-2 focus:outline-[#58a6ff] ${isDragging ? "dragging" : ""}`}
@@ -78,18 +82,28 @@ export default function Card({
       role="listitem"
       aria-label={`${course} ${card.title}, 마감 상태 ${dueStatus.label}`}
     >
-      {isSubmitted && (
-        <span
+      {hasTopStamp && (
+        <div
           aria-hidden="true"
-          className={`pointer-events-none absolute top-2.5 right-2.5 z-[1] -rotate-12 select-none rounded-md border-2 border-[#3fb950]/80 bg-[#12261e]/90 px-2.5 py-0.5 text-[0.82rem] leading-tight font-black tracking-wide text-[#7ee787] shadow-[inset_0_0_0_1px_rgba(126,231,135,0.28)] ${
+          className={`pointer-events-none absolute top-2.5 right-2.5 z-[1] flex select-none items-center gap-1.5 ${
             !isImported ? "transition-opacity group-hover:opacity-15 group-focus-within:opacity-15" : ""
           }`}
         >
-          제출완!
-        </span>
+          {card.late && (
+            <span className="inline-flex -rotate-6 items-center gap-0.5 rounded-md border-2 border-[#f85149]/85 bg-[#3d1719]/92 px-2 py-0.5 text-[0.78rem] leading-tight font-black tracking-wide text-[#ff7b72] shadow-[inset_0_0_0_1px_rgba(255,123,114,0.3)]">
+              <Check size={12} strokeWidth={3} aria-hidden="true" />
+              지각!
+            </span>
+          )}
+          {isSubmitted && (
+            <span className="-rotate-12 rounded-md border-2 border-[#3fb950]/80 bg-[#12261e]/90 px-2.5 py-0.5 text-[0.82rem] leading-tight font-black tracking-wide text-[#7ee787] shadow-[inset_0_0_0_1px_rgba(126,231,135,0.28)]">
+              제출완!
+            </span>
+          )}
+        </div>
       )}
 
-      <div className={`card-top ${isSubmitted ? "pr-20" : ""}`}>
+      <div className={`card-top ${topPaddingClass}`}>
         <div className="card-top-left">
           <span
             className="min-w-0 truncate rounded-full border border-solid px-[0.48rem] py-[0.12rem] text-[0.68rem] font-semibold"
@@ -185,8 +199,7 @@ export default function Card({
 
       {(card.labels?.length > 0 ||
         showSource ||
-        (scoreInfo && scoreInfo.status !== "graded") ||
-        card.late) && (
+        (scoreInfo && scoreInfo.status !== "graded")) && (
         <div className="card-footer">
           <div className="card-labels">
             {card.labels?.map((label) => (
@@ -202,13 +215,8 @@ export default function Card({
               </span>
             ))}
           </div>
-          {((scoreInfo && scoreInfo.status !== "graded") || card.late || showSource) && (
+          {((scoreInfo && scoreInfo.status !== "graded") || showSource) && (
             <div className="card-badges-right flex flex-wrap items-center justify-end gap-1">
-              {card.late && (
-                <span className="rounded-full border border-[#f85149]/50 bg-[#3d1719] px-1.5 py-0.5 text-[0.64rem] font-semibold text-[#ffa198]">
-                  지각
-                </span>
-              )}
               {scoreInfo && scoreInfo.status !== "graded" && (
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
