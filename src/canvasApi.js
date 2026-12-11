@@ -63,7 +63,7 @@ export async function fetchMyLmsAssignments() {
   let courses;
   try {
     courses = await fetchAllPages(
-      "/canvas-api/courses?enrollment_state=active&per_page=50",
+      "/canvas-api/courses?enrollment_state=active&include[]=total_scores&per_page=50",
       "수강 과목 조회 실패"
     );
   } catch (err) {
@@ -92,8 +92,24 @@ export async function fetchMyLmsAssignments() {
     throw new Error(`Canvas 과제를 모든 과목(${failedCourseCount}개)에서 불러오지 못했습니다.`);
   }
 
+  const courseScores = {};
+  for (const course of validCourses) {
+    const enrollment = Array.isArray(course.enrollments) ? course.enrollments[0] : null;
+    if (typeof enrollment?.computed_current_score === "number") {
+      courseScores[course.name] = {
+        currentScore: enrollment.computed_current_score,
+        finalScore:
+          typeof enrollment.computed_final_score === "number"
+            ? enrollment.computed_final_score
+            : null,
+        currentGrade: enrollment.computed_current_grade || "",
+      };
+    }
+  }
+
   return {
     items: successfulResults.flatMap((result) => result.value),
+    courseScores,
     courseCount: successfulResults.length,
     failedCourseCount,
   };

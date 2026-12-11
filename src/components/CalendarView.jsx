@@ -12,6 +12,21 @@ import {
   mapCardsToFullCalendarEvents,
 } from "../utils/calendarView";
 
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const MOBILE_QUERY = "(max-width: 640px)";
+
+// 좁은 화면에서는 월간·주간 칸에 과제 이름이 들어가지 않으므로 목록 보기를 기본으로 쓴다.
+function isMobileViewport() {
+  return typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+}
+
+// 주간 열 제목은 좁은 칸에서도 겹치지 않도록 "10(목)" 형식으로 줄인다. (월은 상단 기간 제목에 표시됨)
+function renderDayHeader(arg) {
+  if (arg.view.type !== "dayGridWeek") return undefined;
+  const { date } = arg;
+  return `${date.getDate()}(${WEEKDAYS[date.getDay()]})`;
+}
+
 const TONE_ACCENT = {
   urgent: "#f59e0b",
   overdue: "#f85149",
@@ -26,6 +41,7 @@ export default function CalendarView({
   onOpenCardInBoard,
 }) {
   const [selectedCardId, setSelectedCardId] = useState(null);
+  const [initialView] = useState(() => (isMobileViewport() ? "listMonth" : "dayGridMonth"));
   const initialDate = useMemo(() => getInitialCalendarDate(cards, nowMs), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { events, undated, counts } = useMemo(
@@ -101,7 +117,8 @@ export default function CalendarView({
           <FullCalendar
             plugins={[dayGridPlugin, listPlugin]}
             locale={koLocale}
-            initialView="dayGridMonth"
+            initialView={initialView}
+            dayHeaderContent={renderDayHeader}
             initialDate={initialDate}
             headerToolbar={{
               left: "prev,next today",

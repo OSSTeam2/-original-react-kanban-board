@@ -56,4 +56,25 @@ describe("Canvas 페이지네이션", () => {
     const result = await fetchMyLmsAssignments();
     assert.equal(result.courseCount, 2);
   });
+  it("다음 페이지의 과목까지 공식 성적을 유지한다", async () => {
+    const course = (id, name, score) => ({
+      id, name,
+      enrollments: [{ computed_current_score: score, computed_final_score: score - 5, computed_current_grade: "B" }],
+    });
+    globalThis.fetch = async (path) => {
+      if (path.includes("/assignments")) return jsonResponse([]);
+      assert.ok(path.includes("include[]=total_scores"));
+      if (path.includes("page=2")) return jsonResponse([course(2, "과목 B", 87)]);
+      return jsonResponse(
+        [course(1, "과목 A", 85)],
+        '<https://lms.example.edu/api/v1/courses?enrollment_state=active&include[]=total_scores&per_page=50&page=2>; rel="next"'
+      );
+    };
+    const result = await fetchMyLmsAssignments();
+    assert.deepEqual(result.courseScores, {
+      "과목 A": { currentScore: 85, finalScore: 80, currentGrade: "B" },
+      "과목 B": { currentScore: 87, finalScore: 82, currentGrade: "B" },
+    });
+  });
+
 });
