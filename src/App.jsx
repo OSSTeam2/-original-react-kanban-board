@@ -1,16 +1,21 @@
-import { useState, useMemo, useCallback, useRef } from "react";
-import { ArrowUpRight, Lock, X } from "lucide-react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { ArrowUpRight, Bell, BellRing, CalendarDays, Columns3, Lock, X } from "lucide-react";
 import Board from "./components/Board";
+import CalendarView from "./components/CalendarView";
 import FilterBar from "./components/FilterBar";
 import CardModal from "./components/CardModal";
 import ConfirmDialog from "./components/ConfirmDialog";
+import DeadlineAlertPanel from "./components/DeadlineAlertPanel";
 import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useDeadlineAlerts } from "./hooks/useDeadlineAlerts";
 import {
   getDefaultBoard,
   getDemoLmsItems,
+  resolveDemoBaseTime,
   createCard,
   generateId,
   COURSES,
+  getDueStatus,
   isUrgentCard,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
@@ -34,12 +39,55 @@ const MENU_ITEM_CLASS =
 export default function App() {
   const [board, setBoard, resetBoard] = useLocalStorage("lms-kanban-board-v1", getDefaultBoard);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [viewMode, setViewMode] = useState("board"); // "board" | "calendar"
   const [modal, setModal] = useState(null); // { mode: "add" | "edit", column?, card? }
   const [confirmState, setConfirmState] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
   const [moveNotice, setMoveNotice] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [isAlertOpen, setIsAlertOpen] = useState(false);
+  const [dismissedBannerSig, setDismissedBannerSig] = useState("");
+  const [focusRequest, setFocusRequest] = useState(null);
+
   const actionMenuRef = useRef(null);
+  const headerRef = useRef(null);
+
+  // 1분 주기로 현재 시각 갱신 (탭을 열어 둔 상태에서도 D-Day 알림 자동 감지)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // 알림 팝오버 외부 클릭 / Escape 닫기
+  useEffect(() => {
+    if (!isAlertOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) setIsAlertOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setIsAlertOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isAlertOpen]);
+
+  const handleOpenCardInBoard = useCallback((card) => {
+    if (!card) return;
+    setIsAlertOpen(false);
+    setViewMode("board");
+    setFilters((prev) => ({
+      ...prev,
+      course: prev.course !== "all" && prev.course !== card.course ? "all" : prev.course,
+    }));
+    setFocusRequest({ cardId: card.id, column: card.column, nonce: Date.now() });
+  }, []);
+
+  const alerts = useDeadlineAlerts(board.cards, nowMs, handleOpenCardInBoard);
 
   // ── Available courses (default + user-added) ───────────────
   const availableCourses = useMemo(() => {
@@ -50,22 +98,22 @@ export default function App() {
     return Array.from(set);
   }, [board.cards]);
 
-  // ── Filtering & Sorting (F1 + F3) ──────────────────────────
+  // ── Filtering & Sorting (F1 + F3 + 사용자 D-Day 기준) ────────
   const filteredCards = useMemo(() => {
     const matched = board.cards.filter((card) => {
-      if (filters.course !== "all" && card.course !== filters.course) {
-        return false;
-      }
-      return !filters.onlyUrgent || isUrgentCard(card);
+      if (filters.course !== "all" && card.course !== filters.course) return false;
+      return !filters.onlyUrgent || isUrgentCard(card, alerts.urgentThresholdHours, nowMs);
     });
 
     return matched.sort((a, b) => {
       const timeA = Date.parse(a.dueDate);
       const timeB = Date.parse(b.dueDate);
-      return (Number.isNaN(timeA) ? Number.MAX_SAFE_INTEGER : timeA) -
-        (Number.isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB);
+      return (
+        (Number.isNaN(timeA) ? Number.MAX_SAFE_INTEGER : timeA) -
+        (Number.isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB)
+      );
     });
-  }, [board.cards, filters]);
+  }, [board.cards, filters, alerts.urgentThresholdHours, nowMs]);
 
   // ── Card operations (F1 + F3-2) ────────────────────────────
   const handleCardMove = useCallback(
@@ -88,23 +136,14 @@ export default function App() {
       setMoveNotice(null);
       setBoard((prev) => {
         const result = applyCardMove(prev.cards, cardId, targetColumn);
-        if (!result.moved) return prev;
-        return {
-          ...prev,
-          cards: result.cards,
-        };
+        return result.moved ? { ...prev, cards: result.cards } : prev;
       });
     },
     [board.cards, setBoard]
   );
 
-  const handleAddCard = useCallback(() => {
-    setModal({ mode: "add", column: "시작 전" });
-  }, []);
-
-  const handleEditCard = useCallback((card) => {
-    setModal({ mode: "edit", card });
-  }, []);
+  const handleAddCard = useCallback(() => setModal({ mode: "add", column: "시작 전" }), []);
+  const handleEditCard = useCallback((card) => setModal({ mode: "edit", card }), []);
 
   const handleDeleteCard = useCallback(
     (cardId) => {
@@ -153,18 +192,18 @@ export default function App() {
 
   // ── F3 기능 1: LMS 과제 예시 동기화 (사용자 배치 위치 보존) ───
   const handleDemoSync = useCallback(() => {
-    const syncedAt = new Date().toISOString();
+    const now = Date.now();
+    const syncedAt = new Date(now).toISOString();
     const savedDemoCard = board.cards.find((card) => card.lmsId?.startsWith("demo-"));
-    const demoStartedAt = board.demoStartedAt || savedDemoCard?.createdAt || syncedAt;
+    const demoStartedAt = resolveDemoBaseTime(
+      board.demoStartedAt || savedDemoCard?.createdAt,
+      now
+    );
     const incomingItems = getDemoLmsItems(demoStartedAt);
     const { cards, stats } = syncLmsCards(board.cards, incomingItems);
 
-    setBoard((prev) => ({
-      ...prev,
-      cards,
-      demoStartedAt,
-      lastSyncedAt: syncedAt,
-    }));
+    setBoard((prev) => ({ ...prev, cards, demoStartedAt, lastSyncedAt: syncedAt }));
+    setNowMs(now);
     setSyncStatus({
       type: "success",
       message: `예시 LMS 동기화 완료 (신규 +${stats.added} · 갱신 ${stats.updated} · 위치 보존 ${stats.preserved}${
@@ -193,6 +232,7 @@ export default function App() {
           lastCanvasSync: { ...stats, courseCount, failedCourseCount },
         };
       });
+      setNowMs(Date.now());
       setSyncStatus({ type: "success", canvas: true });
     } catch (error) {
       setSyncStatus({
@@ -226,24 +266,78 @@ export default function App() {
         setFilters(INITIAL_FILTERS);
         setSyncStatus(null);
         setMoveNotice(null);
+        alerts.resetNotified();
         setConfirmState(null);
       },
     });
-  }, [resetBoard]);
+  }, [resetBoard, alerts]);
 
   const closeActionMenu = () => {
     const menu = actionMenuRef.current;
+    if (!menu) return;
     menu.querySelector("summary")?.focus();
     menu.open = false;
   };
 
+  const isCalendarMode = viewMode === "calendar";
+  const topUrgentCard = alerts.alertCards[0] || null;
+  const topUrgentDue = topUrgentCard ? getDueStatus(topUrgentCard.dueDate, false, nowMs) : null;
+  const bannerSig = topUrgentCard
+    ? `${alerts.thresholdDays}:${alerts.alertCards.map((c) => c.id).join(",")}`
+    : "";
+  const showAlertBanner = Boolean(topUrgentCard && bannerSig !== dismissedBannerSig);
+
   return (
     <div className="app">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <header
+        ref={headerRef}
+        className="relative mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+      >
         <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
           LMS 과제 칸반 보드
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            aria-label={`마감 알림 (${alerts.alertCards.length}건)`}
+            aria-expanded={isAlertOpen}
+            aria-haspopup="dialog"
+            title={`마감 알림 (D-${alerts.thresholdDays} 이내 ${alerts.alertCards.length}건)`}
+            onClick={() => {
+              if (actionMenuRef.current?.open) actionMenuRef.current.open = false;
+              setIsAlertOpen((prev) => !prev);
+            }}
+            className={`relative inline-flex size-9 cursor-pointer items-center justify-center rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] ${
+              isAlertOpen
+                ? "border-[#d29922] bg-[#382815] text-[#f2cc60]"
+                : "border-[#30363d] bg-[#161b22] text-[#c9d1d9] hover:bg-[#21262d]"
+            }`}
+          >
+            <Bell size={16} aria-hidden="true" />
+            {alerts.alertCards.length > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-[#da3633] px-1 py-0.5 text-[0.65rem] leading-none font-bold text-white">
+                {alerts.alertCards.length > 99 ? "99+" : alerts.alertCards.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={isCalendarMode}
+            onClick={() => {
+              setIsAlertOpen(false);
+              setViewMode((prev) => (prev === "calendar" ? "board" : "calendar"));
+            }}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] ${
+              isCalendarMode
+                ? "border-[#58a6ff] bg-[#1f3f62] text-white"
+                : "border-[#30363d] bg-[#161b22] text-[#e6edf3] hover:border-[#58a6ff] hover:bg-[#21262d]"
+            }`}
+          >
+            {isCalendarMode ? <Columns3 size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
+            <span>{isCalendarMode ? "보드로 보기" : "캘린더로 보기"}</span>
+          </button>
+
           <button
             type="button"
             className="min-h-9 cursor-pointer rounded-md border border-[#388bfd] bg-[#1f6feb] px-3 text-sm font-semibold text-white hover:bg-[#2a78e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] disabled:cursor-not-allowed disabled:opacity-60"
@@ -252,18 +346,18 @@ export default function App() {
           >
             {LOCAL_SYNC ? (isSyncing ? "LMS 불러오는 중…" : "LMS 동기화") : "예시 과제 불러오기"}
           </button>
+
           <details
             ref={actionMenuRef}
             className="relative"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                event.currentTarget.open = false;
-              }
+            onToggle={(e) => {
+              if (e.currentTarget.open) setIsAlertOpen(false);
             }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && event.currentTarget.open) {
-                closeActionMenu();
-              }
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && e.currentTarget.open) closeActionMenu();
             }}
           >
             <summary
@@ -310,6 +404,21 @@ export default function App() {
             </div>
           </details>
         </div>
+
+        {isAlertOpen && (
+          <DeadlineAlertPanel
+            thresholdDays={alerts.thresholdDays}
+            browserEnabled={alerts.browserEnabled}
+            permission={alerts.permission}
+            isSupported={alerts.isSupported}
+            alertCards={alerts.alertCards}
+            nowMs={nowMs}
+            onChangeThresholdDays={alerts.setThresholdDays}
+            onToggleBrowserAlerts={alerts.toggleBrowserAlerts}
+            onSelectCard={handleOpenCardInBoard}
+            onClose={() => setIsAlertOpen(false)}
+          />
+        )}
       </header>
 
       {isSyncing && (
@@ -335,6 +444,44 @@ export default function App() {
         </div>
       )}
 
+      {showAlertBanner && topUrgentCard && topUrgentDue && (
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d29922]/55 bg-[#382815]/85 px-3.5 py-2 text-sm text-[#fde68a]"
+          role="status"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <BellRing size={15} className="shrink-0 text-[#ffba74]" aria-hidden="true" />
+            <p className="min-w-0 truncate">
+              <strong className="mr-1.5 text-[#ffba74]">
+                D-{alerts.thresholdDays} 마감 알림 ({alerts.alertCards.length}건)
+              </strong>
+              <span>[{topUrgentCard.title}]</span>{" "}
+              <span className="text-xs opacity-90">
+                {topUrgentDue.label}
+                {alerts.alertCards.length > 1 && ` 외 ${alerts.alertCards.length - 1}건`}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleOpenCardInBoard(topUrgentCard)}
+              className="min-h-7 cursor-pointer rounded-md border border-[#f2cc60]/50 bg-[#d29922]/25 px-2.5 text-xs font-semibold text-[#fef3c7] hover:bg-[#d29922]/40"
+            >
+              바로 보기
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedBannerSig(bannerSig)}
+              aria-label="마감 알림 배너 닫기"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-[#fde68a] hover:bg-[#d29922]/25"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {moveNotice && (
         <div
           className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#d29922]/60 bg-[#382815]/90 px-3.5 py-2.5 text-sm text-[#fde68a]"
@@ -354,7 +501,7 @@ export default function App() {
                 href={moveNotice.lmsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#f2cc60]/50 bg-[#d29922]/25 px-2.5 py-1 text-xs font-semibold text-[#fef3c7] no-underline hover:bg-[#d29922]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2cc60]"
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#f2cc60]/50 bg-[#d29922]/25 px-2.5 py-1 text-xs font-semibold text-[#fef3c7] no-underline hover:bg-[#d29922]/40"
               >
                 LMS에서 제출하기
                 <ArrowUpRight size={13} aria-hidden="true" />
@@ -362,7 +509,7 @@ export default function App() {
             )}
             <button
               type="button"
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-[#fde68a] hover:bg-[#d29922]/25 focus-visible:outline-2 focus-visible:outline-[#f2cc60]"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-[#fde68a] hover:bg-[#d29922]/25"
               onClick={() => setMoveNotice(null)}
               aria-label="이동 제한 안내 닫기"
             >
@@ -375,16 +522,32 @@ export default function App() {
       <FilterBar
         filters={filters}
         courses={availableCourses}
+        alertDays={alerts.thresholdDays}
+        urgentCount={alerts.alertCards.length}
         onFilterChange={setFilters}
+        onAlertDaysChange={alerts.setThresholdDays}
       />
 
-      <Board
-        columns={board.columns}
-        cards={filteredCards}
-        onCardMove={handleCardMove}
-        onEditCard={handleEditCard}
-        onDeleteCard={handleRequestDelete}
-      />
+      {isCalendarMode ? (
+        <CalendarView
+          cards={filteredCards}
+          thresholdDays={alerts.thresholdDays}
+          urgentThresholdHours={alerts.urgentThresholdHours}
+          nowMs={nowMs}
+          onOpenCardInBoard={handleOpenCardInBoard}
+        />
+      ) : (
+        <Board
+          columns={board.columns}
+          cards={filteredCards}
+          urgentThresholdHours={alerts.urgentThresholdHours}
+          nowMs={nowMs}
+          focusRequest={focusRequest}
+          onCardMove={handleCardMove}
+          onEditCard={handleEditCard}
+          onDeleteCard={handleRequestDelete}
+        />
+      )}
 
       {modal && (
         <CardModal
