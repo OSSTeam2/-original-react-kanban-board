@@ -18,6 +18,9 @@ function isMobileLayout() {
 export default function Board({
   columns,
   cards,
+  urgentThresholdHours = 48,
+  nowMs,
+  focusRequest = null,
   onCardMove,
   onEditCard,
   onDeleteCard,
@@ -52,6 +55,14 @@ export default function Board({
       setPendingFocusCardId(cardId);
     }
   }
+
+  useEffect(() => {
+    if (!focusRequest?.cardId) return;
+    if (mobile && focusRequest.column && columns.includes(focusRequest.column)) {
+      setSelectedColumn(focusRequest.column);
+    }
+    setPendingFocusCardId(focusRequest.cardId);
+  }, [focusRequest, mobile, columns]);
 
   useEffect(() => {
     if (!pendingFocusCardId) return;
@@ -153,6 +164,8 @@ export default function Board({
                 name={name}
                 mobile={mobile}
                 cards={cards.filter((card) => card.column === name)}
+                urgentThresholdHours={urgentThresholdHours}
+                nowMs={nowMs}
                 isDropTarget={isDropTarget}
                 isDropBlocked={isDropBlocked}
                 isLockedColumn={isLockedColumn}
