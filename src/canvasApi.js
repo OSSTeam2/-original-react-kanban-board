@@ -27,9 +27,12 @@ async function parseJsonResponse(res, fallbackMessage) {
 export async function fetchMyLmsAssignments() {
   let coursesRes;
   try {
-    coursesRes = await fetch("/canvas-api/courses?enrollment_state=active&per_page=50", {
-      headers: { Accept: "application/json" },
-    });
+    coursesRes = await fetch(
+      "/canvas-api/courses?enrollment_state=active&include[]=total_scores&per_page=50",
+      {
+        headers: { Accept: "application/json" },
+      }
+    );
   } catch {
     throw new Error("LMS 서버에 연결할 수 없습니다. 네트워크 상태와 로컬 서버 실행 여부를 확인해 주세요.");
   }
@@ -62,8 +65,24 @@ export async function fetchMyLmsAssignments() {
     throw new Error(`Canvas 과제를 모든 과목(${failedCourseCount}개)에서 불러오지 못했습니다.`);
   }
 
+  const courseScores = {};
+  for (const course of validCourses) {
+    const enrollment = Array.isArray(course.enrollments) ? course.enrollments[0] : null;
+    if (typeof enrollment?.computed_current_score === "number") {
+      courseScores[course.name] = {
+        currentScore: enrollment.computed_current_score,
+        finalScore:
+          typeof enrollment.computed_final_score === "number"
+            ? enrollment.computed_final_score
+            : null,
+        currentGrade: enrollment.computed_current_grade || "",
+      };
+    }
+  }
+
   return {
     items: successfulResults.flatMap((result) => result.value),
+    courseScores,
     courseCount: successfulResults.length,
     failedCourseCount,
   };

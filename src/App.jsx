@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { ArrowUpRight, Bell, BellRing, CalendarDays, Columns3, Lock, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BellRing, CalendarDays, Columns3, Lock, X } from "lucide-react";
 import Board from "./components/Board";
 import CalendarView from "./components/CalendarView";
 import FilterBar from "./components/FilterBar";
@@ -26,6 +26,7 @@ import {
   isSafeHttpUrl,
 } from "./utils/cardRules";
 import { fetchMyLmsAssignments } from "./canvasApi";
+import { summarizeCardScores } from "./utils/scoreUtils";
 
 const INITIAL_FILTERS = {
   course: "all",
@@ -114,6 +115,11 @@ export default function App() {
       );
     });
   }, [board.cards, filters, alerts.urgentThresholdHours, nowMs]);
+
+  const scoreSummary = useMemo(
+    () => summarizeCardScores(filteredCards),
+    [filteredCards]
+  );
 
   // ── Card operations (F1 + F3-2) ────────────────────────────
   const handleCardMove = useCallback(
@@ -219,7 +225,8 @@ export default function App() {
     setSyncStatus(null);
 
     try {
-      const { items, courseCount, failedCourseCount } = await fetchMyLmsAssignments();
+      const { items, courseScores, courseCount, failedCourseCount } =
+        await fetchMyLmsAssignments();
       const syncedAt = new Date().toISOString();
       const incoming = items.map((item) => ({ ...item, id: generateId(), createdAt: syncedAt }));
 
@@ -228,6 +235,7 @@ export default function App() {
         return {
           ...prev,
           cards,
+          courseScores,
           lastSyncedAt: syncedAt,
           lastCanvasSync: { ...stats, courseCount, failedCourseCount },
         };
@@ -527,6 +535,46 @@ export default function App() {
         onFilterChange={setFilters}
         onAlertDaysChange={alerts.setThresholdDays}
       />
+
+      {(scoreSummary.gradedCount > 0 || scoreSummary.pendingCount > 0) && (() => {
+        const officialCourseScore =
+          filters.course !== "all" ? board.courseScores?.[filters.course] : null;
+        const displayPct =
+          typeof officialCourseScore?.currentScore === "number"
+            ? Math.round(officialCourseScore.currentScore * 10) / 10
+            : scoreSummary.percentage;
+
+        return (
+          <div
+            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#30363d] bg-[#161b22] px-3 py-2 text-xs text-[#c9d1d9]"
+            aria-label="과제 점수 요약"
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#e6edf3]">
+              <Award size={14} className="text-[#7ee787]" aria-hidden="true" />
+              {filters.course === "all" ? "전체 과목 성적" : `${filters.course} 성적`}
+            </span>
+            {scoreSummary.gradedCount > 0 && (
+              <span>
+                채점 완료 <strong>{scoreSummary.gradedCount}건</strong> · 누적 획득{" "}
+                <strong className="text-[#7ee787]">
+                  {scoreSummary.earnedPoints} / {scoreSummary.possiblePoints}점
+                </strong>
+                {displayPct !== null && (
+                  <span className="ml-1 font-semibold text-[#e6edf3]">
+                    ({displayPct}%{officialCourseScore ? " · LMS 공식" : ""})
+                  </span>
+                )}
+              </span>
+            )}
+            {scoreSummary.omittedCount > 0 && (
+              <span className="text-[#8b949e]">성적 미반영 {scoreSummary.omittedCount}건 제외</span>
+            )}
+            {scoreSummary.pendingCount > 0 && (
+              <span className="text-[#a5d6ff]">채점 대기 {scoreSummary.pendingCount}건</span>
+            )}
+          </div>
+        );
+      })()}
 
       {isCalendarMode ? (
         <CalendarView
