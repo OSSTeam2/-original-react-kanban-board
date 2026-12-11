@@ -24,32 +24,62 @@ async function parseJsonResponse(res, fallbackMessage) {
   return data;
 }
 
-export async function fetchMyLmsAssignments() {
-  let coursesRes;
-  try {
-    coursesRes = await fetch("/canvas-api/courses?enrollment_state=active&per_page=50", {
-      headers: { Accept: "application/json" },
-    });
-  } catch {
-    throw new Error("LMS 서버에 연결할 수 없습니다. 네트워크 상태와 로컬 서버 실행 여부를 확인해 주세요.");
-  }
+const MAX_PAGES = 20;
 
-  const courses = await parseJsonResponse(coursesRes, "수강 과목 조회 실패");
-  if (!Array.isArray(courses)) {
-    throw new Error("Canvas 수강 과목 응답 형식이 올바르지 않습니다.");
+// Canvas Link 헤더에서 rel="next" 주소를 찾아 프록시 경로(/canvas-api/...)로 바꾼다.
+export function getNextPagePath(linkHeader) {
+  if (!linkHeader) return null;
+  for (const part of linkHeader.split(",")) {
+    const match = part.match(/<([^>]+)>\s*;\s*rel="?next"?/);
+    if (!match) continue;
+    try {
+      const url = new URL(match[1], "http://localhost");
+      const path = url.pathname.replace(/^\/api\/v1/, "");
+      return `/canvas-api${path}${url.search}`;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+// 다음 페이지가 없을 때까지 목록을 모두 가져온다.
+async function fetchAllPages(firstPath, fallbackMessage) {
+  const results = [];
+  let path = firstPath;
+  for (let page = 0; path && page < MAX_PAGES; page += 1) {
+    const res = await fetch(path, { headers: { Accept: "application/json" } });
+    const data = await parseJsonResponse(res, fallbackMessage);
+    if (!Array.isArray(data)) {
+      throw new Error("Canvas 응답 형식이 올바르지 않습니다.");
+    }
+    results.push(...data);
+    path = getNextPagePath(res.headers.get("link"));
+  }
+  return results;
+}
+
+export async function fetchMyLmsAssignments() {
+  let courses;
+  try {
+    courses = await fetchAllPages(
+      "/canvas-api/courses?enrollment_state=active&per_page=50",
+      "수강 과목 조회 실패"
+    );
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error("LMS 서버에 연결할 수 없습니다. 네트워크 상태와 로컬 서버 실행 여부를 확인해 주세요.");
+    }
+    throw err;
   }
   const validCourses = courses.filter((c) => c?.id && c?.name);
 
   const assignmentResults = await Promise.allSettled(
     validCourses.map(async (course) => {
-      const res = await fetch(
+      const assignments = await fetchAllPages(
         `/canvas-api/courses/${course.id}/assignments?include[]=submission&per_page=50`,
-        { headers: { Accept: "application/json" } }
+        "과제 조회 실패"
       );
-      const assignments = await parseJsonResponse(res, "과제 조회 실패");
-      if (!Array.isArray(assignments)) {
-        throw new Error("Canvas 과제 응답 형식이 올바르지 않습니다.");
-      }
       return assignments
         .filter((a) => a?.id && a?.name && a.published !== false)
         .map((a) => mapCanvasAssignmentToLmsItem(course, a));
