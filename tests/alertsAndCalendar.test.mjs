@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createCard, getDemoLmsItems, isUrgentCard, resolveDemoBaseTime } from "../src/utils/data.js";
+import { createCard, getDueStatus, getDemoLmsItems, isUrgentCard, resolveDemoBaseTime } from "../src/utils/data.js";
 import {
   buildBrowserNotificationPayload,
   getAlertNotificationKey,
@@ -114,4 +114,21 @@ describe("FullCalendar 이벤트 매핑 (calendarView)", () => {
     assert.equal(getInitialCalendarDate([janCard], BASE_NOW), "2027-01-05");
     assert.equal(getInitialCalendarDate([], BASE_NOW), "2026-12-10");
   });
+});
+
+it("1시간 미만의 남은 시간은 분 단위로 표시하고 경계의 마감 판정을 보존한다", () => {
+  for (const [seconds, label] of [
+    [3600, "D-Day (1h)"],
+    [3599, "마감까지 59분"],
+    [3540, "마감까지 59분"],
+    [900, "마감까지 15분"],
+    [60, "마감까지 1분"],
+    [59, "마감까지 1분 미만"],
+    [-1, "마감 초과"],
+  ]) {
+    const dueDate = new Date(BASE_NOW + seconds * 1000).toISOString();
+    assert.equal(getDueStatus(dueDate, false, BASE_NOW).label, label);
+    assert.equal(isUrgentCard({ dueDate }, 48, BASE_NOW), seconds >= 0);
+    assert.equal(getDueStatus(dueDate, true, BASE_NOW).label, "제출 완료");
+  }
 });

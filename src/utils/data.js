@@ -201,6 +201,16 @@ export function getDueStatus(dueDate, submitted = false, nowMs = Date.now()) {
     };
   }
 
+  if (diffHours < 1) {
+    const minutes = Math.floor(diffMs / 60000);
+    return {
+      label: minutes === 0 ? "마감까지 1분 미만" : `마감까지 ${minutes}분`,
+      urgency: "urgent",
+      diffHours,
+      formattedDate,
+    };
+  }
+
   if (diffHours <= 24) {
     const remainHours = Math.max(1, Math.ceil(diffHours));
     return {
