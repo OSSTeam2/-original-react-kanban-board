@@ -106,10 +106,13 @@ export function applyCardMove(cards, cardId, targetColumn) {
   const lms = isLmsCard(targetCard);
   const nextCards = cards.map((card) => {
     if (card.id !== cardId) return card;
+    if (lms) return { ...card, column: targetColumn };
+    const done = targetColumn === SUBMITTED_COLUMN;
     return {
       ...card,
       column: targetColumn,
-      submitted: lms ? Boolean(card.submitted) : targetColumn === SUBMITTED_COLUMN,
+      submitted: done,
+      submittedAt: done ? new Date().toISOString() : "",
     };
   });
 
@@ -178,6 +181,9 @@ export function sanitizeCardEdit(existingCard, incomingCardData) {
     source: "manual",
     lmsId: null,
     submitted: nextSubmitted,
+    submittedAt: nextSubmitted === Boolean(existingCard.submitted)
+      ? existingCard.submittedAt
+      : nextSubmitted ? new Date().toISOString() : "",
     column: nextColumn,
   };
 }

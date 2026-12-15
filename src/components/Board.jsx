@@ -18,6 +18,7 @@ function isMobileLayout() {
 export default function Board({
   columns,
   cards,
+  filtered,
   urgentThresholdHours = 48,
   nowMs,
   focusRequest = null,
@@ -26,7 +27,9 @@ export default function Board({
   onDeleteCard,
 }) {
   const mobile = useSyncExternalStore(subscribeToMobileLayout, isMobileLayout);
-  const [selectedColumn, setSelectedColumn] = useState(columns[0]);
+  const [selectedColumn, setSelectedColumn] = useState(
+    () => (filtered && cards.length ? cards[0].column : columns[0])
+  );
   const [pendingFocusCardId, setPendingFocusCardId] = useState(null);
   const boardRef = useRef(null);
   const activeColumn = columns.includes(selectedColumn) ? selectedColumn : columns[0];

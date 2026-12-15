@@ -47,7 +47,6 @@ export default function Column({
     >
       <div className="column-header">
         <div className="column-title-wrap">
-          <span className="column-dot" style={{ background: meta.accent }} />
           <h2 className="column-title">{name}</h2>
           {isLockedColumn && (
             <span className="inline-flex items-center gap-1 rounded-full border border-[#d29922]/45 bg-[#382815] px-2 py-0.5 text-[0.66rem] font-semibold text-[#f2cc60]">
@@ -79,6 +78,7 @@ export default function Column({
             <Card
               key={card.id}
               card={card}
+              mobile={mobile}
               urgentThresholdHours={urgentThresholdHours}
               nowMs={nowMs}
               isDragging={card.id === draggedCardId}
