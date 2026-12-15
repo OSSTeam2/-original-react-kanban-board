@@ -16,7 +16,6 @@ import {
   generateId,
   COURSES,
   getDueStatus,
-  isUrgentCard,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
 import {
@@ -28,10 +27,7 @@ import {
 import { fetchMyLmsAssignments } from "./canvasApi";
 import { summarizeCardScores } from "./utils/scoreUtils";
 
-const INITIAL_FILTERS = {
-  course: "all",
-  onlyUrgent: false,
-};
+import { INITIAL_FILTERS, filterTasks, matchesTitle } from "./utils/taskFilters";
 
 const LOCAL_SYNC = import.meta.env.DEV;
 const MENU_ITEM_CLASS =
@@ -83,6 +79,7 @@ export default function App() {
     setViewMode("board");
     setFilters((prev) => ({
       ...prev,
+      query: matchesTitle(card, prev.query) ? prev.query : "",
       course: prev.course !== "all" && prev.course !== card.course ? "all" : prev.course,
     }));
     setFocusRequest({ cardId: card.id, column: card.column, nonce: Date.now() });
@@ -100,21 +97,11 @@ export default function App() {
   }, [board.cards]);
 
   // ── Filtering & Sorting (F1 + F3 + 사용자 D-Day 기준) ────────
-  const filteredCards = useMemo(() => {
-    const matched = board.cards.filter((card) => {
-      if (filters.course !== "all" && card.course !== filters.course) return false;
-      return !filters.onlyUrgent || isUrgentCard(card, alerts.urgentThresholdHours, nowMs);
-    });
-
-    return matched.sort((a, b) => {
-      const timeA = Date.parse(a.dueDate);
-      const timeB = Date.parse(b.dueDate);
-      return (
-        (Number.isNaN(timeA) ? Number.MAX_SAFE_INTEGER : timeA) -
-        (Number.isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB)
-      );
-    });
-  }, [board.cards, filters, alerts.urgentThresholdHours, nowMs]);
+  const { filteredCards, urgentCount } = useMemo(
+    () => filterTasks(board.cards, filters, alerts.urgentThresholdHours, nowMs),
+    [board.cards, filters, alerts.urgentThresholdHours, nowMs]
+  );
+  const noResults = board.cards.length > 0 && filteredCards.length === 0;
 
   const scoreSummary = useMemo(
     () => summarizeCardScores(filteredCards),
@@ -527,14 +514,16 @@ export default function App() {
         </div>
       )}
 
-      <FilterBar
-        filters={filters}
-        courses={availableCourses}
-        alertDays={alerts.thresholdDays}
-        urgentCount={alerts.alertCards.length}
-        onFilterChange={setFilters}
-        onAlertDaysChange={alerts.setThresholdDays}
-      />
+      <div className="mb-3">
+        <FilterBar
+          filters={filters}
+          courses={availableCourses}
+          alertDays={alerts.thresholdDays}
+          urgentCount={urgentCount}
+          onFilterChange={setFilters}
+          onAlertDaysChange={alerts.setThresholdDays}
+        />
+      </div>
 
       {(scoreSummary.gradedCount > 0 || scoreSummary.pendingCount > 0) && (() => {
         const officialCourseScore =
@@ -576,7 +565,19 @@ export default function App() {
         );
       })()}
 
-      {isCalendarMode ? (
+      {noResults ? (
+        <main className="rounded-lg border border-[#30363d] px-4 py-10 text-center">
+          <h2 role="status" className="text-base font-semibold">현재 조건에 맞는 과제가 없어요</h2>
+          <p className="my-2 text-sm text-[#b1bfd0]">검색어와 과목, 마감 조건을 모두 만족하는 과제가 없습니다.</p>
+          <button
+            type="button"
+            className="mt-2 min-h-10 cursor-pointer rounded-md border border-[#42526a] bg-[#171d26] px-4 text-sm hover:bg-[#203953]"
+            onClick={() => setFilters(INITIAL_FILTERS)}
+          >
+            필터 초기화
+          </button>
+        </main>
+      ) : isCalendarMode ? (
         <CalendarView
           cards={filteredCards}
           thresholdDays={alerts.thresholdDays}
