@@ -91,6 +91,11 @@ export default function Card({
     ? "overdue"
     : due.diffHours <= urgentThresholdHours ? "urgent" : "normal";
   const score = getCardScoreInfo(card);
+  const description = typeof card.description === "string" ? card.description.trim() : "";
+  const detailScore = !complete && (!imported || score?.status === "graded")
+    ? score?.label : null;
+  const hasDetails = !imported || Boolean(description || detailScore || card.omitFromFinalGrade);
+  const canQuickMove = mobile && !locked;
   const draggable = !mobile && !locked;
 
   return (
@@ -121,53 +126,64 @@ export default function Card({
           : <Deadline due={due} dueDate={card.dueDate} nowMs={nowMs} tone={tone} />}
       </p>
 
-      <div className="card-actions">
-        {mobile && !locked && <QuickMoves card={card} onMove={onQuickMove} />}
-        {hasLink && (
-          <a
-            href={card.lmsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            draggable={false}
-            className="inline-flex items-center gap-1 font-semibold text-[#a5ceff] no-underline hover:underline"
-          >
-            {!imported ? "과제 링크 열기" : locked ? "LMS에서 확인" : "LMS에서 열기"}
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        )}
-        <button
-          type="button"
-          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded border-0 text-[#bcc9db] hover:text-white"
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "접기" : "자세히"}
-          <ChevronDown size={15} className={expanded ? "rotate-180" : ""} aria-hidden="true" />
-        </button>
-      </div>
+      {(canQuickMove || hasLink || hasDetails) && (
+        <div className="card-actions">
+          {canQuickMove && <QuickMoves card={card} onMove={onQuickMove} />}
+          {hasLink && (
+            <a
+              href={card.lmsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              draggable={false}
+              className="inline-flex items-center gap-1 font-semibold text-[#a5ceff] no-underline hover:underline"
+            >
+              {!imported ? "과제 링크 열기" : locked ? "LMS에서 확인" : "LMS에서 열기"}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
+          {hasDetails && (
+            <button
+              type="button"
+              className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded border-0 text-[#bcc9db] hover:text-white"
+              aria-expanded={expanded}
+              aria-controls={detailsId}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? "접기" : "자세히"}
+              <ChevronDown size={15} className={expanded ? "rotate-180" : ""} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
-      <div id={detailsId} hidden={!expanded} className="mt-2 border-t border-[#303c4c] pt-2 text-xs leading-5 text-[#bcc9db]">
-        {card.description && <p className="mb-1">{card.description}</p>}
-        <p>{demo ? "예시 과제" : imported ? "LMS 과제" : "직접 추가"} · 우선순위 {PRIORITY_LABELS[card.priority] || "보통"}</p>
-        {card.labels?.length > 0 && <p>태그: {card.labels.join(", ")}</p>}
-        {complete && <p>마감: {due.formattedDate}</p>}
-        {!complete && score && <p>{score.label}</p>}
-        {complete && score?.status === "pending" && card.pointsPossible > 0 && <p>배점 {card.pointsPossible}점</p>}
-        {card.omitFromFinalGrade && <p>최종 성적 미반영</p>}
-        {imported ? (
-          <p>{locked ? "LMS에서 제출이 확인된 과제는 이동할 수 없습니다." : "LMS에서 제출한 뒤 동기화하면 완료로 이동합니다."}</p>
-        ) : (
-          <div className="mt-2 flex gap-2">
-            <button type="button" className="card-edit" onClick={() => onEdit(card)}>
-              <Pencil size={14} aria-hidden="true" /> 과제 수정
-            </button>
-            <button type="button" className="card-edit text-[#ffaaa2]" onClick={() => onDelete(card)}>
-              <Trash2 size={14} aria-hidden="true" /> 과제 삭제
-            </button>
-          </div>
-        )}
-      </div>
+      {hasDetails && (
+        <div id={detailsId} hidden={!expanded} className="mt-2 border-t border-[#303c4c] pt-2 text-xs leading-5 text-[#bcc9db]">
+          {description && (
+            <p className={!imported || detailScore || card.omitFromFinalGrade ? "mb-1" : undefined}>
+              {description}
+            </p>
+          )}
+          {!imported && (
+            <>
+              <p>직접 추가 · 우선순위 {PRIORITY_LABELS[card.priority] || "보통"}</p>
+              {card.labels?.length > 0 && <p>태그: {card.labels.join(", ")}</p>}
+              {complete && <p>마감: {due.formattedDate}</p>}
+            </>
+          )}
+          {detailScore && <p>{detailScore}</p>}
+          {card.omitFromFinalGrade && <p>최종 성적 미반영</p>}
+          {!imported && (
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="card-edit" onClick={() => onEdit(card)}>
+                <Pencil size={14} aria-hidden="true" /> 과제 수정
+              </button>
+              <button type="button" className="card-edit text-[#ffaaa2]" onClick={() => onDelete(card)}>
+                <Trash2 size={14} aria-hidden="true" /> 과제 삭제
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }
