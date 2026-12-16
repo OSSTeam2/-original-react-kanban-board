@@ -6,6 +6,7 @@ import {
   getAlertNotificationKey,
   getThresholdHours,
   getUpcomingAlertCards,
+  getUrgentBannerSummary,
   getUrgentFilterLabel,
   mergeNotifiedKeys,
   selectUnnotifiedAlerts,
@@ -63,6 +64,28 @@ describe("D-Day 설정 및 마감 알림 (deadlineAlerts)", () => {
     const payload = buildBrowserNotificationPayload([cardA, cardB], 2, BASE_NOW);
     assert.match(payload.title, /과제 2건/);
     assert.match(payload.body, /외 1건/);
+  });
+
+  it("상단 자동 마감 배너는 D-1(24h) 긴급과 D-3(72h) 임박만 2단계로 선별하고 3일 초과는 숨긴다", () => {
+    const d1 = createCard({ id: "d1", title: "오늘 마감 과제", dueDate: dueIn(10), submitted: false });
+    const d3 = createCard({ id: "d3", title: "3일 내 과제", dueDate: dueIn(60), submitted: false });
+    const d5 = createCard({ id: "d5", title: "5일 뒤 과제", dueDate: dueIn(120), submitted: false });
+    const done = createCard({ id: "done", title: "제출 완료", dueDate: dueIn(4), submitted: true, column: "제출 완료" });
+    const over = createCard({ id: "over", title: "마감 초과", dueDate: dueIn(-5), submitted: false });
+
+    const critical = getUrgentBannerSummary([d5, d3, d1, done, over], BASE_NOW);
+    assert.equal(critical.tier, "critical");
+    assert.equal(critical.topCard.id, "d1");
+    assert.equal(critical.within24hCount, 1);
+    assert.equal(critical.within72hCount, 2);
+
+    const warning = getUrgentBannerSummary([d5, d3, done, over], BASE_NOW);
+    assert.equal(warning.tier, "warning");
+    assert.equal(warning.topCard.id, "d3");
+    assert.equal(warning.within24hCount, 0);
+    assert.equal(warning.within72hCount, 1);
+
+    assert.equal(getUrgentBannerSummary([d5, done, over], BASE_NOW), null);
   });
 });
 

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, GripVertical, Pencil, Trash2,
 } from "lucide-react";
-import { PRIORITY_LABELS, formatDueDate, getDueStatus } from "../utils/data";
+import { PRIORITY_LABELS, formatDueDate, getCourseColor, getDueStatus } from "../utils/data";
 import { toLocalDateKey } from "../utils/calendarView";
 import {
   isSafeHttpUrl,
@@ -13,34 +13,49 @@ import {
 import { getCardScoreInfo } from "../utils/scoreUtils";
 
 function Deadline({ due, dueDate, nowMs, tone }) {
-  if (due.urgency === "none") return <span>마감일 미정</span>;
+  if (due.urgency === "none") return <span className="text-[var(--text-muted)]">마감일 미정</span>;
   const today = toLocalDateKey(dueDate) === toLocalDateKey(nowMs);
   const date = today ? `오늘 ${due.formattedDate.slice(-5)}` : due.formattedDate;
   const label = tone === "urgent" ? "마감 임박" : tone === "overdue" ? "마감 초과" : "마감 예정";
-  return (
+  const content = (
     <>
       <strong>{label}</strong> · <time dateTime={dueDate}>{date}</time>
       {tone === "urgent" && due.diffHours < 1 && <span> · {due.label}</span>}
     </>
   );
+
+  if (tone === "urgent" || tone === "overdue") {
+    return <span className="card-deadline--callout">{content}</span>;
+  }
+  return content;
 }
 
 function Completion({ card, score, imported }) {
   const completedAt = card.submittedAt && Number.isFinite(Date.parse(card.submittedAt))
     ? formatDueDate(card.submittedAt) : "";
   const action = imported ? (card.late ? "지각 제출" : "제출") : "완료";
-  const scoreLabel = score?.status === "pending"
+  const compactScore = score?.status === "pending"
     ? "채점 대기"
-    : score?.label.replace(" / ", "/");
+    : score?.label?.replace(" / ", "/");
+
   return (
-    <>
-      {completedAt ? (
-        <time dateTime={card.submittedAt}>
-          {completedAt.replace(/\(.\)/, "")} {action}
-        </time>
-      ) : `${action} 시각 미기록`}
-      {scoreLabel && <span> · {scoreLabel}</span>}
-    </>
+    <span className="card-completion-row">
+      <span className="card-submitted-at">
+        {completedAt ? (
+          <time dateTime={card.submittedAt}>
+            {completedAt.replace(/\(.\)/, "")} {action}
+          </time>
+        ) : `${action} 시각 미기록`}
+      </span>
+      {compactScore && (
+        <span className={`card-score-pill card-score-pill--${score.tone || "pending"}`}>
+          <strong>{compactScore}</strong>
+          {typeof score.percent === "number" && (
+            <span className="card-score-percent">{score.percent}%</span>
+          )}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -109,17 +124,40 @@ export default function Card({
       role="listitem"
       aria-label={`${course} ${card.title}, ${card.column}`}
     >
-      <div className="card-meta flex items-start justify-between gap-2 text-xs text-[#b7c5d8]">
-        <span className="min-w-0">{course}</span>
+      <div className="card-meta flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{ background: getCourseColor(course) }}
+            aria-hidden="true"
+          />
+          <span className="truncate">{course}</span>
+        </span>
         {complete ? (
-          <span className={`inline-flex shrink-0 items-center gap-1 font-semibold ${locked ? "text-[#93eeb2]" : ""}`}>
-            {locked && <Check size={14} aria-hidden="true" />}
-            {locked ? "LMS 제출 확인" : "직접 완료"}
-          </span>
-        ) : draggable && <GripVertical className="shrink-0" size={15} aria-hidden="true" />}
+          locked ? (
+            <div className="card-stamp-group">
+              {card.late && (
+                <span className="card-stamp card-stamp--late">
+                  <Check size={10} strokeWidth={3} aria-hidden="true" />
+                  지각!
+                </span>
+              )}
+              <span className="card-stamp card-stamp--done" title="LMS 제출 확인됨">
+                <span className="sr-only">LMS 제출 확인 </span>
+                제출완!
+              </span>
+            </div>
+          ) : (
+            <span className="card-stamp card-stamp--manual">직접 완료</span>
+          )
+        ) : draggable && (
+          <GripVertical className="shrink-0 text-[var(--text-muted)]" size={15} aria-hidden="true" />
+        )}
       </div>
 
-      <h3 className="my-1.5 text-base leading-snug font-semibold text-[#f4f7fc]">{card.title}</h3>
+      <h3 className="my-2 text-[0.95rem] leading-snug font-semibold text-[var(--text-primary)]">
+        {card.title}
+      </h3>
       <p className={`card-deadline text-sm leading-5 tabular-nums ${complete ? "is-complete" : ""}`}>
         {complete
           ? <Completion card={card} score={score} imported={imported} />
@@ -135,7 +173,7 @@ export default function Card({
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
-              className="inline-flex items-center gap-1 font-semibold text-[#a5ceff] no-underline hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--link)] no-underline hover:text-[var(--link-hover)] hover:underline"
             >
               {!imported ? "과제 링크 열기" : locked ? "LMS에서 확인" : "LMS에서 열기"}
               <ArrowUpRight size={14} aria-hidden="true" />
@@ -144,7 +182,7 @@ export default function Card({
           {hasDetails && (
             <button
               type="button"
-              className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded border-0 text-[#bcc9db] hover:text-white"
+              className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded border-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               aria-expanded={expanded}
               aria-controls={detailsId}
               onClick={() => setExpanded(!expanded)}
@@ -157,7 +195,7 @@ export default function Card({
       )}
 
       {hasDetails && (
-        <div id={detailsId} hidden={!expanded} className="mt-2 border-t border-[#303c4c] pt-2 text-xs leading-5 text-[#bcc9db]">
+        <div id={detailsId} hidden={!expanded} className="mt-2 border-t border-[var(--border)] pt-2 text-xs leading-5 text-[var(--text-secondary)]">
           {description && (
             <p className={!imported || detailScore || card.omitFromFinalGrade ? "mb-1" : undefined}>
               {description}
@@ -177,7 +215,7 @@ export default function Card({
               <button type="button" className="card-edit" onClick={() => onEdit(card)}>
                 <Pencil size={14} aria-hidden="true" /> 과제 수정
               </button>
-              <button type="button" className="card-edit text-[#ffaaa2]" onClick={() => onDelete(card)}>
+              <button type="button" className="card-edit !text-[var(--danger-text)]" onClick={() => onDelete(card)}>
                 <Trash2 size={14} aria-hidden="true" /> 과제 삭제
               </button>
             </div>

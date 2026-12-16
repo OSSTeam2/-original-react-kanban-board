@@ -127,12 +127,12 @@ export default function Board({
                 aria-controls={`${boardId}-panel-${index}`}
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
-                className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[#30363d] bg-[#161b22] px-2 text-sm font-semibold text-[#c9d1d9] aria-selected:border-[#58a6ff] aria-selected:bg-[#1f3f62] aria-selected:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#58a6ff]"
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-sm font-semibold text-[var(--text-secondary)] shadow-[var(--shadow-xs)] aria-selected:border-[var(--active-border)] aria-selected:bg-[var(--active-bg)] aria-selected:text-[var(--active-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 onClick={() => setSelectedColumn(name)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
                 <span className="truncate">{name}</span>
-                <span className="rounded-full bg-[#30363d]/80 px-1.5 py-0.5 text-xs leading-none font-semibold text-[#e6edf3]">
+                <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs leading-none font-bold tabular-nums ${active ? "bg-white/25 text-current" : "bg-[var(--column-count-bg)] text-[var(--column-count-text)]"}`}>
                   {count}
                 </span>
               </button>

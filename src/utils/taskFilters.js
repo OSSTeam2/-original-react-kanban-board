@@ -3,7 +3,11 @@ import { isUrgentCard } from "./data.js";
 export const INITIAL_FILTERS = { course: "all", query: "", onlyUrgent: false };
 
 export function matchesTitle(card, query) {
-  return card.title.toLowerCase().includes(query.trim().toLowerCase());
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return true;
+  const title = typeof card.title === "string" ? card.title.toLowerCase() : "";
+  const course = typeof card.course === "string" ? card.course.toLowerCase() : "";
+  return title.includes(normalized) || course.includes(normalized);
 }
 
 function dueTime(card) {

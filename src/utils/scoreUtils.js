@@ -47,6 +47,9 @@ export function getCardScoreInfo(card) {
   }
 
   if (isSubmitted && isLmsCard(card)) {
+    if (card.gradingType === "not_graded" || card.pointsPossible === 0) {
+      return null;
+    }
     return {
       status: "pending",
       label: hasPoints ? `채점 대기 · ${formatScoreNumber(card.pointsPossible)}점` : "채점 대기",
@@ -91,7 +94,13 @@ export function summarizeCardScores(cards) {
       gradedCount += 1;
       earnedPoints += card.score;
       possiblePoints += card.pointsPossible;
-    } else if (isSubmitted && isLmsCard(card) && !hasScore) {
+    } else if (
+      isSubmitted &&
+      isLmsCard(card) &&
+      !hasScore &&
+      card.gradingType !== "not_graded" &&
+      card.pointsPossible !== 0
+    ) {
       pendingCount += 1;
     }
   }

@@ -38,6 +38,25 @@ export function getUpcomingAlertCards(cards, thresholdHours = 48, nowMs = Date.n
     .sort((a, b) => Date.parse(a.dueDate) - Date.parse(b.dueDate));
 }
 
+// 상단 자동 마감 배너는 실제 긴박도가 높은 D-1(24h)·D-3(72h) 미제출 과제만 선별한다.
+export function getUrgentBannerSummary(cards, nowMs = Date.now()) {
+  const within72h = getUpcomingAlertCards(cards, 72, nowMs);
+  if (within72h.length === 0) return null;
+
+  const within24h = within72h.filter((card) => isUrgentCard(card, 24, nowMs));
+  const tier = within24h.length > 0 ? "critical" : "warning";
+  const topCard = within72h[0];
+  const signature = `${tier}:${within72h.map((card) => `${card.id}@${card.dueDate}`).join(",")}`;
+
+  return {
+    tier,
+    topCard,
+    within24hCount: within24h.length,
+    within72hCount: within72h.length,
+    signature,
+  };
+}
+
 export function selectUnnotifiedAlerts(alertCards, notifiedMap = {}, thresholdDays = DEFAULT_ALERT_DAYS) {
   if (!Array.isArray(alertCards)) return [];
   const map = notifiedMap && typeof notifiedMap === "object" ? notifiedMap : {};

@@ -3,9 +3,9 @@ import { Lock } from "lucide-react";
 import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../utils/data";
 import { isLmsCard, isLmsSubmittedCard } from "../utils/cardRules";
 
-const FIELD_LABEL = "block text-sm font-medium text-[#c9d1d9]";
+const FIELD_LABEL = "block text-sm font-medium text-[var(--text-secondary)]";
 const FIELD_INPUT =
-  "mt-1.5 w-full min-w-0 rounded-md border border-[#30363d] bg-[#0d1117] px-3 py-2 text-sm text-[#e1e4e8] focus-visible:outline-2 focus-visible:outline-[#58a6ff]";
+  "mt-1.5 w-full min-w-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]";
 
 export default function CardModal({ card, column, courses, onSave, onClose }) {
   const isEditing = Boolean(card?.id);
@@ -110,7 +110,7 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
               required
             />
             {titleError && (
-              <p id="card-title-error" className="mt-1.5 text-sm text-[#ffa198]" role="alert">
+              <p id="card-title-error" className="mt-1.5 text-sm text-[var(--danger-text)]" role="alert">
                 과제명을 입력해 주세요.
               </p>
             )}
@@ -139,7 +139,7 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
               <label className={FIELD_LABEL} htmlFor="card-due">마감 일시 (선택)</label>
               <input
                 id="card-due"
-                className={`${FIELD_INPUT} [color-scheme:dark]`}
+                className={FIELD_INPUT}
                 type="datetime-local"
                 value={form.dueDateLocal}
                 onChange={(e) => setForm({ ...form, dueDateLocal: e.target.value })}
@@ -151,11 +151,11 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
             <div>
               <label
                 className={`flex min-h-10 items-center gap-2 text-sm ${
-                  isLms ? "cursor-not-allowed text-[#8b949e]" : "cursor-pointer text-[#c9d1d9]"
+                  isLms ? "cursor-not-allowed text-[var(--text-muted)]" : "cursor-pointer text-[var(--text-secondary)]"
                 }`}
               >
                 <input
-                  className="size-4 accent-[#58a6ff] disabled:cursor-not-allowed"
+                  className="size-4 accent-[var(--focus-ring)] disabled:cursor-not-allowed"
                   type="checkbox"
                   checked={isLms ? isLmsSubmitted : form.submitted}
                   disabled={isLms}
@@ -169,7 +169,7 @@ export default function CardModal({ card, column, courses, onSave, onClose }) {
                 </span>
               </label>
               {isLms && (
-                <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-[#f2cc60]">
+                <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-[var(--urgent-text)]">
                   <Lock size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
                     {isLmsSubmitted

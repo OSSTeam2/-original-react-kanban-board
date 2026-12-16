@@ -1,5 +1,5 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { ArrowUpRight, Bell, Lock, X } from "lucide-react";
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { ArrowUpRight, Bell, BellRing, Lock, Moon, Sun, X } from "lucide-react";
 import Board from "./components/Board";
 import ScoreSummary from "./components/ScoreSummary";
 import CalendarView from "./components/CalendarView";
@@ -16,6 +16,7 @@ import {
   createCard,
   generateId,
   COURSES,
+  getDueStatus,
 } from "./utils/data";
 import { syncLmsCards } from "./utils/lmsSync";
 import {
@@ -26,14 +27,16 @@ import {
 } from "./utils/cardRules";
 import { fetchMyLmsAssignments } from "./canvasApi";
 import { summarizeCardScores } from "./utils/scoreUtils";
+import { getUrgentBannerSummary } from "./utils/deadlineAlerts";
 import { INITIAL_FILTERS, filterTasks, matchesTitle } from "./utils/taskFilters";
 
 const LOCAL_SYNC = import.meta.env.DEV;
 const MENU_ITEM_CLASS =
-  "block w-full cursor-pointer rounded px-3 py-2 text-left text-sm hover:bg-[#30363d] focus-visible:outline-2 focus-visible:outline-[#79c0ff] disabled:cursor-not-allowed disabled:opacity-50";
+  "block w-full cursor-pointer rounded-md px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function App() {
   const [board, setBoard, resetBoard] = useLocalStorage("lms-kanban-board-v1", getDefaultBoard);
+  const [theme, setTheme] = useLocalStorage("lms-kanban-theme-v1", "light");
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [viewMode, setViewMode] = useState("board"); // "board" | "calendar"
   const [modal, setModal] = useState(null); // { mode: "add" | "edit", column?, card? }
@@ -43,10 +46,16 @@ export default function App() {
   const [moveNotice, setMoveNotice] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isAlertOpen, setIsAlertOpen] = useState(false);
+  const [dismissedBannerSig, setDismissedBannerSig] = useState("");
   const [focusRequest, setFocusRequest] = useState(null);
 
   const actionMenuRef = useRef(null);
   const headerRef = useRef(null);
+  const activeTheme = theme === "dark" ? "dark" : "light";
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+  }, [activeTheme]);
 
   // 1분 주기로 현재 시각 갱신 (탭을 열어 둔 상태에서도 D-Day 알림 자동 감지)
   useEffect(() => {
@@ -281,6 +290,17 @@ export default function App() {
     menu.open = false;
   };
 
+  const urgentBanner = useMemo(
+    () => getUrgentBannerSummary(board.cards, nowMs),
+    [board.cards, nowMs]
+  );
+  const showUrgentBanner = Boolean(
+    urgentBanner && urgentBanner.signature !== dismissedBannerSig
+  );
+  const bannerTopDue = urgentBanner
+    ? getDueStatus(urgentBanner.topCard.dueDate, false, nowMs)
+    : null;
+
   const isCalendarMode = viewMode === "calendar";
   return (
     <div className="app">
@@ -308,6 +328,20 @@ export default function App() {
         </div>
         <button
           type="button"
+          aria-label={activeTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+          title={activeTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+          onClick={() => setTheme(activeTheme === "dark" ? "light" : "dark")}
+          className="theme-button icon-control"
+        >
+          {activeTheme === "dark" ? (
+            <Sun size={16} aria-hidden="true" />
+          ) : (
+            <Moon size={16} aria-hidden="true" />
+          )}
+        </button>
+
+        <button
+          type="button"
           aria-label={`마감 알림 (${alerts.alertCards.length}건)`}
           aria-expanded={isAlertOpen}
           aria-haspopup="dialog"
@@ -316,15 +350,11 @@ export default function App() {
             if (actionMenuRef.current?.open) actionMenuRef.current.open = false;
             setIsAlertOpen((prev) => !prev);
           }}
-          className={`alert-button relative inline-flex size-9 cursor-pointer items-center justify-center rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] ${
-            isAlertOpen
-              ? "border-[#d29922] bg-[#382815] text-[#f2cc60]"
-              : "border-[#30363d] bg-[#161b22] text-[#c9d1d9] hover:bg-[#21262d]"
-          }`}
+          className={`alert-button icon-control relative ${isAlertOpen ? "icon-control--active" : ""}`}
         >
           <Bell size={16} aria-hidden="true" />
           {alerts.alertCards.length > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full border border-[#7e592d] bg-[#382815] px-1 py-0.5 text-[0.65rem] leading-none font-bold text-[#ffd18b]">
+            <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full border border-[var(--urgent-border)] bg-[var(--urgent-bg)] px-1 py-0.5 text-[0.65rem] leading-none font-bold text-[var(--urgent-text)]">
               {alerts.alertCards.length > 99 ? "99+" : alerts.alertCards.length}
             </span>
           )}
@@ -332,7 +362,7 @@ export default function App() {
 
         <button
           type="button"
-          className="min-h-9 cursor-pointer rounded-md border border-[#303c4c] bg-[#171d26] px-2 text-sm font-medium hover:bg-[#22354a] disabled:cursor-not-allowed disabled:opacity-60"
+          className="sync-button"
           onClick={LOCAL_SYNC ? handleCanvasSync : handleDemoSync}
           disabled={isSyncing}
         >
@@ -354,11 +384,11 @@ export default function App() {
         >
           <summary
             aria-label="보드 메뉴"
-            className="grid size-9 cursor-pointer list-none place-items-center rounded-md border border-[#30363d] bg-[#161b22] text-lg hover:bg-[#21262d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79c0ff] [&::-webkit-details-marker]:hidden"
+            className="icon-control list-none text-lg [&::-webkit-details-marker]:hidden"
           >
             <span aria-hidden="true">⋯</span>
           </summary>
-          <div className="absolute top-full right-0 z-10 mt-1 w-44 rounded-md border border-[#30363d] bg-[#161b22] p-1 shadow-lg">
+          <div className="absolute top-full right-0 z-10 mt-1.5 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-popover)]">
             <button
               type="button"
               className={MENU_ITEM_CLASS}
@@ -384,7 +414,7 @@ export default function App() {
             )}
             <button
               type="button"
-              className={`${MENU_ITEM_CLASS} text-[#ff9492]`}
+              className={`${MENU_ITEM_CLASS} !text-[var(--danger-text)]`}
               disabled={isSyncing}
               onClick={() => {
                 closeActionMenu();
@@ -435,15 +465,60 @@ export default function App() {
         </div>
       )}
 
+      {showUrgentBanner && urgentBanner && bannerTopDue && (
+        <div
+          className={`urgent-banner urgent-banner--${urgentBanner.tier}`}
+          role="status"
+          aria-label="임박 마감 알림"
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="urgent-banner-badge">
+              <BellRing size={13} aria-hidden="true" />
+              {urgentBanner.tier === "critical"
+                ? `D-1 긴급 ${urgentBanner.within24hCount}건`
+                : `D-3 임박 ${urgentBanner.within72hCount}건`}
+            </span>
+            <p className="min-w-0 truncate text-sm text-[var(--text-primary)]">
+              <strong className="font-semibold">{urgentBanner.topCard.title}</strong>
+              <span className="ml-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                {bannerTopDue.label}
+                {urgentBanner.tier === "critical" && urgentBanner.within72hCount > urgentBanner.within24hCount
+                  ? ` · 3일 내 총 ${urgentBanner.within72hCount}건`
+                  : urgentBanner.within72hCount > 1
+                    ? ` 외 ${urgentBanner.within72hCount - 1}건`
+                    : ""}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              className="urgent-banner-action"
+              onClick={() => handleOpenCardInBoard(urgentBanner.topCard)}
+            >
+              바로 보기
+            </button>
+            <button
+              type="button"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+              onClick={() => setDismissedBannerSig(urgentBanner.signature)}
+              aria-label="마감 알림 배너 닫기"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {moveNotice && (
         <div
-          className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#d29922]/60 bg-[#382815]/90 px-3.5 py-2.5 text-sm text-[#fde68a]"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--urgent-border)] bg-[var(--urgent-bg)] px-3.5 py-2.5 text-sm text-[var(--urgent-text)]"
           role="alert"
         >
           <div className="flex min-w-0 flex-1 items-start gap-2">
-            <Lock size={15} className="mt-0.5 shrink-0 text-[#f2cc60]" aria-hidden="true" />
+            <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
             <p className="min-w-0 leading-snug">
-              <strong className="mr-1.5 font-semibold text-[#f2cc60]">이동 제한</strong>
+              <strong className="mr-1.5 font-semibold">이동 제한</strong>
               {moveNotice.cardTitle && <span className="mr-1 font-medium">[{moveNotice.cardTitle}]</span>}
               {moveNotice.message}
             </p>
@@ -454,7 +529,7 @@ export default function App() {
                 href={moveNotice.lmsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#f2cc60]/50 bg-[#d29922]/25 px-2.5 py-1 text-xs font-semibold text-[#fef3c7] no-underline hover:bg-[#d29922]/40"
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--urgent-border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--urgent-text)] no-underline hover:bg-[var(--surface-hover)]"
               >
                 LMS에서 제출하기
                 <ArrowUpRight size={13} aria-hidden="true" />
@@ -462,7 +537,7 @@ export default function App() {
             )}
             <button
               type="button"
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-[#fde68a] hover:bg-[#d29922]/25"
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--urgent-text)] hover:opacity-75"
               onClick={() => setMoveNotice(null)}
               aria-label="이동 제한 안내 닫기"
             >
@@ -486,7 +561,7 @@ export default function App() {
             onAlertDaysChange={alerts.setThresholdDays}
           />
           {!isCalendarMode && (
-            <p className="mt-1.5 hidden text-xs text-[#afbdd0] min-[769px]:block" role="status">
+            <p className="mt-2 hidden text-xs text-[var(--text-muted)] min-[769px]:block" role="status">
               과제 {filteredCards.length}개
             </p>
           )}
@@ -500,12 +575,12 @@ export default function App() {
         )}
 
         {noResults ? (
-          <main className="rounded-lg border border-[#30363d] px-4 py-10 text-center">
-            <h2 role="status" className="text-base font-semibold">현재 조건에 맞는 과제가 없어요</h2>
-            <p className="my-2 text-sm text-[#b1bfd0]">검색어와 과목, 마감 조건을 모두 만족하는 과제가 없습니다.</p>
+          <main className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-10 text-center shadow-[var(--shadow-card)]">
+            <h2 role="status" className="text-base font-semibold text-[var(--text-primary)]">현재 조건에 맞는 과제가 없어요</h2>
+            <p className="my-2 text-sm text-[var(--text-muted)]">검색어와 과목, 마감 조건을 모두 만족하는 과제가 없습니다.</p>
             <button
               type="button"
-              className="mt-2 min-h-10 cursor-pointer rounded-md border border-[#42526a] bg-[#171d26] px-4 text-sm hover:bg-[#203953]"
+              className="mt-2 min-h-10 cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
               onClick={() => setFilters(INITIAL_FILTERS)}
             >
               필터 초기화

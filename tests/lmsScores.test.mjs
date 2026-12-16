@@ -57,6 +57,8 @@ describe("카드별 점수 표시 및 누적 점수 요약 (scoreUtils)", () => 
       grade: "complete",
     });
     const pending = createCard({ title: "W", source: "lms", submitted: true, pointsPossible: 15, score: null });
+    const zeroPointSubmitted = createCard({ title: "Z", source: "lms", submitted: true, pointsPossible: 0, score: null });
+    const notGraded = createCard({ title: "N", source: "lms", submitted: true, gradingType: "not_graded", score: null });
     const possible = createCard({ title: "U", source: "lms", submitted: false, pointsPossible: 25, score: null });
     const manual = createCard({ title: "M", source: "manual", submitted: false });
 
@@ -86,6 +88,8 @@ describe("카드별 점수 표시 및 누적 점수 요약 (scoreUtils)", () => 
     });
     assert.deepEqual(getCardScoreInfo(pass), { status: "graded", label: "통과 (Pass)", tone: "high" });
     assert.deepEqual(getCardScoreInfo(pending), { status: "pending", label: "채점 대기 · 15점", tone: "pending" });
+    assert.equal(getCardScoreInfo(zeroPointSubmitted), null);
+    assert.equal(getCardScoreInfo(notGraded), null);
     assert.deepEqual(getCardScoreInfo(possible), { status: "possible", label: "배점 25점", tone: "possible" });
     assert.equal(getCardScoreInfo(manual), null);
   });
@@ -103,6 +107,7 @@ describe("카드별 점수 표시 및 누적 점수 요약 (scoreUtils)", () => 
         omitFromFinalGrade: true,
       }),
       createCard({ title: "3", source: "lms", submitted: true, pointsPossible: 10, score: null }),
+      createCard({ title: "무배점 제출", source: "lms", submitted: true, pointsPossible: 0, score: null }),
       createCard({ title: "4", source: "lms", submitted: false, pointsPossible: 20, score: null }),
     ];
 
