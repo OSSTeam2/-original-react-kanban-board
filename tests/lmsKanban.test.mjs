@@ -432,3 +432,12 @@ describe("마감일 상태 및 48시간 마감 임박 경계값 (data)", () => {
     assert.equal(isUrgentCard({ dueDate, submitted: true, column: SUBMITTED_COLUMN }), false);
   });
 });
+
+it("직접 추가한 카드는 완료 시각을 기록하고 다시 진행하면 지운다", () => {
+  const manual = createCard({ id: "m", title: "직접 추가" });
+  const [done] = applyCardMove([manual], "m", SUBMITTED_COLUMN).cards;
+  assert.equal(Number.isFinite(Date.parse(done.submittedAt)), true);
+  assert.equal(sanitizeCardEdit(done, { title: "제목 변경" }).submittedAt, done.submittedAt);
+  assert.equal(applyCardMove([done], "m", "진행 중").cards[0].submittedAt, "");
+  assert.equal(sanitizeCardEdit(done, { submitted: false }).submittedAt, "");
+});

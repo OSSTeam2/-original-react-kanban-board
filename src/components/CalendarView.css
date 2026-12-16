@@ -1,0 +1,74 @@
+.calendar-layout {
+  display: flex;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.calendar-layout > section {
+  flex: 1;
+}
+
+.calendar-task {
+  position: sticky;
+  top: 1rem;
+  flex: 0 0 clamp(17rem, 27%, 22rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.lms-fullcalendar .fc .fc-list-day-cushion {
+  background: #0f1117 !important;
+  padding: 12px 0;
+  text-align: left;
+}
+
+.lms-fullcalendar .fc .fc-list {
+  border: 0;
+}
+
+.lms-fullcalendar .fc .fc-list-event-graphic {
+  display: none;
+}
+
+.lms-fullcalendar .fc .fc-list-event-title {
+  padding: 12px;
+  background: #171d26;
+  color: #e6edf3;
+  cursor: pointer;
+}
+
+.lms-fullcalendar .fc .fc-list-event:hover td,
+.lms-fullcalendar .fc .fc-list-event.is-selected td {
+  background: #203953;
+}
+
+.lms-fullcalendar .fc .fc-daygrid-event.is-selected {
+  outline: 1px solid #b7d7ff;
+}
+
+@media (max-width: 959px) {
+  .calendar-task {
+    position: fixed;
+    z-index: 40;
+    inset: auto 1rem max(1rem, env(safe-area-inset-bottom));
+    max-height: 60dvh;
+    box-shadow: 0 0 30px #0008;
+  }
+
+  .calendar-layout:has(.calendar-task) {
+    padding-bottom: 60dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .lms-fullcalendar .fc .fc-toolbar-chunk:first-child {
+    order: 3;
+    width: 100%;
+  }
+
+  .lms-fullcalendar .fc .fc-col-header-cell-cushion {
+    padding-inline: 0;
+    white-space: nowrap;
+    font-size: clamp(10px, 2.8vw, 12px);
+  }
+}

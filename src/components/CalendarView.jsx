@@ -1,120 +1,135 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import listPlugin from "@fullcalendar/list";
 import koLocale from "@fullcalendar/core/locales/ko";
-import { ArrowUpRight, Check, Columns3, X } from "lucide-react";
-import { getCourseColor, getDueStatus } from "../utils/data";
+import { ArrowUpRight, X } from "lucide-react";
+import { getDueStatus } from "../utils/data";
 import { isLmsCard, isSafeHttpUrl } from "../utils/cardRules";
 import {
   getCalendarCardTone,
   getInitialCalendarDate,
   mapCardsToFullCalendarEvents,
 } from "../utils/calendarView";
+import "./CalendarView.css";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-const MOBILE_QUERY = "(max-width: 640px)";
-
-// 좁은 화면에서는 월간·주간 칸에 과제 이름이 들어가지 않으므로 목록 보기를 기본으로 쓴다.
-function isMobileViewport() {
-  return typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
-}
-
-// 주간 열 제목은 좁은 칸에서도 겹치지 않도록 "10(목)" 형식으로 줄인다. (월은 상단 기간 제목에 표시됨)
-function renderDayHeader(arg) {
-  if (arg.view.type !== "dayGridWeek") return undefined;
-  const { date } = arg;
-  return `${date.getDate()}(${WEEKDAYS[date.getDay()]})`;
-}
-
-const TONE_ACCENT = {
-  urgent: "#f59e0b",
-  overdue: "#f85149",
-  submitted: "#3fb950",
+const TONES = {
+  urgent: { label: "마감 임박", color: "#ffd18b" },
+  overdue: { label: "마감 초과", color: "#ffaaa2" },
+  submitted: { label: "제출 완료", color: "#93eeb2" },
+  normal: { label: "마감 예정", color: "#a5ceff" },
 };
 
-export default function CalendarView({
-  cards,
-  thresholdDays = 2,
-  urgentThresholdHours = 48,
-  nowMs,
-  onOpenCardInBoard,
-}) {
-  const [selectedCardId, setSelectedCardId] = useState(null);
-  const [initialView] = useState(() => (isMobileViewport() ? "listMonth" : "dayGridMonth"));
-  const initialDate = useMemo(() => getInitialCalendarDate(cards, nowMs), []); // eslint-disable-line react-hooks/exhaustive-deps
+function renderDayHeader({ view, date, textId }) {
+  const weekday = WEEKDAYS[date.getDay()];
+  if (view.type === "dayGridWeek") return `${date.getDate()}(${weekday})`;
+  if (view.type === "listMonth") {
+    return <span id={textId}>{date.getMonth() + 1}월 {date.getDate()}일 ({weekday})</span>;
+  }
+  return weekday;
+}
 
-  const { events, undated, counts } = useMemo(
-    () => mapCardsToFullCalendarEvents(cards, urgentThresholdHours, nowMs),
-    [cards, urgentThresholdHours, nowMs]
-  );
+function renderEvent({ event, view }) {
+  const { tone, dueTime, course } = event.extendedProps;
+  const { color, label } = TONES[tone];
 
-  const selectedCard = selectedCardId ? cards.find((c) => c.id === selectedCardId) || null : null;
-
-  function renderEventContent(eventInfo) {
-    const { tone, dueTime, course } = eventInfo.event.extendedProps || {};
-    const isSubmitted = tone === "submitted";
-
-    if (eventInfo.view.type.startsWith("list")) {
-      return (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-[#e6edf3]">{eventInfo.event.title}</span>
-          {course && (
-            <span className="rounded-full bg-[#21262d] px-2 py-0.5 text-[0.7rem] text-[#a8b4c2]">
-              {course}
-            </span>
-          )}
-        </div>
-      );
-    }
-
+  if (view.type === "listMonth") {
     return (
-      <div
-        className="flex items-center gap-1 overflow-hidden px-1 py-0.5 text-[0.73rem] leading-tight"
-        title={`[${course || "기타 과목"}] ${eventInfo.event.title}${dueTime ? ` (${dueTime} 마감)` : ""}`}
-      >
-        {isSubmitted && <Check size={11} className="shrink-0" aria-hidden="true" />}
-        {dueTime && <span className="shrink-0 font-mono text-[0.66rem] opacity-85">{dueTime}</span>}
-        <span className={`min-w-0 flex-1 truncate font-medium ${isSubmitted ? "line-through" : ""}`}>
-          {eventInfo.event.title}
-        </span>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 text-left [overflow-wrap:anywhere]">
+        <strong className="text-sm">{event.title}</strong>
+        <strong className="text-right text-sm tabular-nums" style={{ color }}>{dueTime}</strong>
+        <span className="text-xs text-[#bcc9db]">{course}</span>
+        <span className="text-right text-xs font-semibold" style={{ color }}>{label}</span>
       </div>
     );
   }
 
   return (
-    <main className="grid content-start gap-3" aria-label="마감 일정 캘린더">
-      <section className="overflow-hidden rounded-xl border border-[#30363d] bg-[#161b22] p-3 sm:p-4">
-        {/* 상태 범례 */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#21262d] pb-2.5 text-xs text-[#c9d1d9]">
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-1.5 rounded-sm bg-[#f59e0b]" />
-              D-{thresholdDays} 임박 <strong className="text-[#ffba74]">{counts.urgent}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-1.5 rounded-sm bg-[#f85149]" />
-              마감 초과 <strong className="text-[#ffa198]">{counts.overdue}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-1.5 rounded-sm bg-[#58a6ff]" />
-              예정 <strong className="text-[#79c0ff]">{counts.normal}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-1.5 rounded-sm bg-[#3fb950]" />
-              제출 완료 <strong className="text-[#7ee787]">{counts.submitted}</strong>
-            </span>
-          </div>
-          {undated.length > 0 && (
-            <span className="text-[0.72rem] text-[#8b949e]">
-              마감일 미정 {undated.length}건 (보드에서 확인)
-            </span>
-          )}
-        </div>
+    <div
+      className="truncate px-1 py-1 text-xs font-medium"
+      title={`[${course}] ${event.title} · ${dueTime} · ${label}`}
+    >
+      {event.title}
+    </div>
+  );
+}
 
-        {/* FullCalendar v6 (MIT) */}
+function SelectedTask({ card, tone, nowMs, onOpen, onClose }) {
+  const due = getDueStatus(card.dueDate, tone === "submitted", nowMs);
+  const isDemo = card.source === "demo" || card.lmsId?.startsWith("demo-");
+  const { label, color } = TONES[tone];
+  return (
+    <aside
+      className="calendar-task grid gap-3 rounded-lg border border-[#354355] border-l-[3px] bg-[#171d26] p-4 text-sm [overflow-wrap:anywhere]"
+      style={{ borderLeftColor: color }}
+      aria-label="선택한 과제 상세"
+    >
+      <div className="flex items-center justify-between border-b border-[#354355] pb-2">
+        <span className="text-xs font-semibold text-[#a5ceff]">선택한 과제</span>
+        <button
+          type="button"
+          aria-label="상세 닫기"
+          className="grid size-9 cursor-pointer place-items-center rounded-md border border-[#405068] hover:bg-[#22354a]"
+          onClick={onClose}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="grid gap-2" aria-live="polite">
+        <span className="text-xs text-[#bcc9db]">{card.course || "기타 과목"} · {card.column}</span>
+        <h3 className="text-base leading-snug">{card.title}</h3>
+        <p>{due.formattedDate} 마감</p>
+        <strong style={{ color }}>{due.diffHours < 1 ? due.label : label}</strong>
+      </div>
+      <button
+        type="button"
+        className="min-h-10 cursor-pointer rounded-md border border-[#517aad] bg-[#203953] font-semibold hover:bg-[#284767]"
+        onClick={() => onOpen(card)}
+      >
+        보드에서 보기
+      </button>
+      {!isDemo && isSafeHttpUrl(card.lmsUrl) && (
+        <a href={card.lmsUrl} target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#a5ceff] no-underline hover:underline">
+          {isLmsCard(card) ? "LMS에서 열기" : "링크 열기"}
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+      )}
+    </aside>
+  );
+}
+
+export default function CalendarView({
+  cards,
+  urgentThresholdHours = 48,
+  nowMs,
+  onOpenCardInBoard,
+}) {
+  const [selectedCardId, setSelectedCardId] = useState(null);
+  const [initialView] = useState(() =>
+    window.matchMedia("(max-width: 640px)").matches ? "listMonth" : "dayGridMonth"
+  );
+  const [initialDate] = useState(() => getInitialCalendarDate(cards, nowMs));
+  const calendarRef = useRef(null);
+  const { events, undated, counts } = useMemo(
+    () => mapCardsToFullCalendarEvents(cards, urgentThresholdHours, nowMs),
+    [cards, urgentThresholdHours, nowMs]
+  );
+  const selectedCard = cards.find((card) => card.id === selectedCardId);
+  const hasSelection = Boolean(selectedCard);
+
+  // 상세 패널의 표시 여부에 따라 달력 가로 폭도 달라진다.
+  useLayoutEffect(() => {
+    calendarRef.current?.getApi().updateSize();
+  }, [hasSelection]);
+
+  return (
+    <main className="calendar-layout" aria-label="마감 일정 캘린더">
+      <section className="min-w-0">
         <div className="lms-fullcalendar">
           <FullCalendar
+            ref={calendarRef}
             plugins={[dayGridPlugin, listPlugin]}
             locale={koLocale}
             initialView={initialView}
@@ -134,85 +149,37 @@ export default function CalendarView({
             events={events}
             eventDisplay="block"
             defaultTimedEventDuration="00:00:00"
-            displayEventEnd={false}
-            eventContent={renderEventContent}
-            eventClick={(info) => {
-              info.jsEvent?.preventDefault?.();
-              setSelectedCardId(info.event?.extendedProps?.card?.id || null);
-            }}
+            displayEventTime={false}
+            eventContent={renderEvent}
+            eventClassNames={({ event }) => event.id === selectedCardId ? ["is-selected"] : []}
+            eventClick={({ event }) => setSelectedCardId(event.id)}
+            datesSet={() => setSelectedCardId(null)}
             dayMaxEvents={3}
             fixedWeekCount={false}
             height="auto"
             noEventsContent="표시할 마감 일정이 없습니다."
           />
         </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#bcc9db]">
+          {Object.entries(TONES).map(([tone, { color, label }]) => (
+            <span key={tone} className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: color }} />
+              {label} {counts[tone]}
+            </span>
+          ))}
+          {undated.length > 0 && <span>마감일 미정 {undated.length}건 (보드에서 확인)</span>}
+        </div>
       </section>
-
-      {/* 과제 클릭 시 상세 카드 */}
-      {selectedCard && (() => {
-        const isSubmitted = Boolean(selectedCard.submitted || selectedCard.column === "제출 완료");
-        const tone = getCalendarCardTone(selectedCard, urgentThresholdHours, nowMs);
-        const due = getDueStatus(selectedCard.dueDate, isSubmitted, nowMs);
-        const course = selectedCard.course || "기타 과목";
-        const courseColor = getCourseColor(course);
-        const isDemo = selectedCard.source === "demo" || selectedCard.lmsId?.startsWith("demo-");
-        const hasLink = !isDemo && isSafeHttpUrl(selectedCard.lmsUrl);
-
-        return (
-          <section
-            aria-label="선택한 과제 상세"
-            style={{ borderLeftColor: TONE_ACCENT[tone] || courseColor }}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#30363d] border-l-4 bg-[#161b22] px-4 py-3"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[0.7rem]">
-                <span
-                  className="rounded-full border px-2 py-0.5 font-semibold"
-                  style={{ background: `${courseColor}22`, color: courseColor, borderColor: `${courseColor}55` }}
-                >
-                  {course}
-                </span>
-                <span className="rounded-full bg-[#21262d] px-2 py-0.5 font-semibold text-[#e6edf3]">
-                  {due.label}
-                </span>
-                <span className="text-[#8b949e]">{selectedCard.column}</span>
-              </div>
-              <h3 className="text-sm font-bold text-[#e6edf3]">{selectedCard.title}</h3>
-              <p className="mt-0.5 text-xs text-[#a8b4c2]">마감: {due.formattedDate}</p>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              {hasLink && (
-                <a
-                  href={selectedCard.lmsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#30363d] bg-[#0d1117] px-2.5 text-xs font-semibold text-[#79b8ff] no-underline hover:border-[#58a6ff]"
-                >
-                  {isLmsCard(selectedCard) ? "LMS 열기" : "링크 열기"}
-                  <ArrowUpRight size={13} aria-hidden="true" />
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => onOpenCardInBoard?.(selectedCard)}
-                className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[#388bfd] bg-[#1f6feb] px-2.5 text-xs font-semibold text-white hover:bg-[#2a78e4]"
-              >
-                <Columns3 size={13} aria-hidden="true" />
-                보드에서 보기
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCardId(null)}
-                aria-label="상세 닫기"
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-[#30363d] bg-[#0d1117] text-[#8b949e] hover:text-[#e6edf3]"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-        );
-      })()}
+      {selectedCard && (
+        <SelectedTask
+          key={selectedCard.id}
+          card={selectedCard}
+          tone={getCalendarCardTone(selectedCard, urgentThresholdHours, nowMs)}
+          nowMs={nowMs}
+          onOpen={onOpenCardInBoard}
+          onClose={() => setSelectedCardId(null)}
+        />
+      )}
     </main>
   );
 }
