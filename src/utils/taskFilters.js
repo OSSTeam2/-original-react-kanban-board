@@ -27,3 +27,17 @@ export function filterTasks(cards, filters, thresholdHours, nowMs) {
     urgentCount: urgent.length,
   };
 }
+
+// 배너·알림·캘린더에서 특정 카드로 바로 이동할 때 해당 카드를 가리는 필터만 최소한으로 해제한다.
+export function relaxFiltersForCard(filters, card, thresholdHours, nowMs) {
+  if (!card) return filters;
+  return {
+    ...filters,
+    query: matchesTitle(card, filters.query) ? filters.query : "",
+    course: filters.course !== "all" && filters.course !== card.course ? "all" : filters.course,
+    onlyUrgent:
+      filters.onlyUrgent && !isUrgentCard(card, thresholdHours, nowMs)
+        ? false
+        : filters.onlyUrgent,
+  };
+}

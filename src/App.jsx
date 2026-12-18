@@ -28,7 +28,7 @@ import {
 import { fetchMyLmsAssignments } from "./canvasApi";
 import { summarizeCardScores } from "./utils/scoreUtils";
 import { getUrgentBannerSummary } from "./utils/deadlineAlerts";
-import { INITIAL_FILTERS, filterTasks, matchesTitle } from "./utils/taskFilters";
+import { INITIAL_FILTERS, filterTasks, relaxFiltersForCard } from "./utils/taskFilters";
 
 const LOCAL_SYNC = import.meta.env.DEV;
 const MENU_ITEM_CLASS =
@@ -89,19 +89,22 @@ export default function App() {
     };
   }, [isAlertOpen]);
 
+  const urgentThresholdHoursRef = useRef(48);
+  const nowMsRef = useRef(nowMs);
+  nowMsRef.current = nowMs;
+
   const handleOpenCardInBoard = useCallback((card) => {
     if (!card) return;
     setIsAlertOpen(false);
     setViewMode("board");
-    setFilters((prev) => ({
-      ...prev,
-      query: matchesTitle(card, prev.query) ? prev.query : "",
-      course: prev.course !== "all" && prev.course !== card.course ? "all" : prev.course,
-    }));
+    setFilters((prev) =>
+      relaxFiltersForCard(prev, card, urgentThresholdHoursRef.current, nowMsRef.current)
+    );
     setFocusRequest({ cardId: card.id, column: card.column, nonce: Date.now() });
   }, []);
 
   const alerts = useDeadlineAlerts(board.cards, nowMs, handleOpenCardInBoard);
+  urgentThresholdHoursRef.current = alerts.urgentThresholdHours;
 
   // ── Available courses (default + user-added) ───────────────
   const availableCourses = useMemo(() => {
