@@ -30,8 +30,8 @@ export default function Column({
   const columnClassName = [
     "column",
     isDropTarget ? "drop-target" : "",
-    isDropBlocked ? "!border-dashed !border-[#f85149] !bg-[#f85149]/10" : "",
-    isLockedColumn && !isDropBlocked ? "!border-[#d29922]/45" : "",
+    isDropBlocked ? "!border-dashed !border-[var(--danger-bar)] !bg-[var(--danger-bg)]" : "",
+    isLockedColumn && !isDropBlocked ? "!border-[var(--urgent-border)]" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -39,6 +39,7 @@ export default function Column({
   return (
     <section
       className={columnClassName}
+      data-column={name}
       onDragOver={(e) => onDragOver(e, name)}
       onDragLeave={onDragLeave}
       onDrop={(e) => onDrop(e, name)}
@@ -47,9 +48,14 @@ export default function Column({
     >
       <div className="column-header">
         <div className="column-title-wrap">
+          <span
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ background: meta.accent }}
+            aria-hidden="true"
+          />
           <h2 className="column-title">{name}</h2>
           {isLockedColumn && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#d29922]/45 bg-[#382815] px-2 py-0.5 text-[0.66rem] font-semibold text-[#f2cc60]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--urgent-border)] bg-[var(--urgent-bg)] px-2 py-0.5 text-[0.66rem] font-semibold text-[var(--urgent-text)]">
               <Lock size={10} aria-hidden="true" />
               이동 제한
             </span>
@@ -60,7 +66,7 @@ export default function Column({
 
       {isDropBlocked && (
         <div
-          className="mb-2.5 flex items-start gap-1.5 rounded-md border border-[#f85149]/50 bg-[#f85149]/15 px-2.5 py-2 text-xs leading-snug text-[#ffa198]"
+          className="mb-2.5 flex items-start gap-1.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-2 text-xs leading-snug text-[var(--danger-text)]"
           role="status"
         >
           <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />

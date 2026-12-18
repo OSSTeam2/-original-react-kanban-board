@@ -80,3 +80,18 @@ test("비어 있는 LMS 상세는 숨기되 성적 예외와 직접 작성한 �
   assert.match(manual, /과제 수정/);
   assert.match(manual, /과제 삭제/);
 });
+
+test("LMS 제출 완료 카드는 깔끔한 제출완!·지각! 도장과 채점 배지를 함께 표시한다", () => {
+  const lateHtml = render({
+    column: "제출 완료",
+    submitted: true,
+    late: true,
+    score: 16,
+    pointsPossible: 20,
+    submittedAt: "2026-12-16T23:59:00+09:00",
+  });
+  assert.match(lateHtml, /제출완!/);
+  assert.match(lateHtml, /지각!/);
+  assert.match(lateHtml, /16\/20점/);
+  assert.match(lateHtml, /80%/);
+});

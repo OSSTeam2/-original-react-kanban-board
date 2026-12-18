@@ -3,7 +3,11 @@ import { isUrgentCard } from "./data.js";
 export const INITIAL_FILTERS = { course: "all", query: "", onlyUrgent: false };
 
 export function matchesTitle(card, query) {
-  return card.title.toLowerCase().includes(query.trim().toLowerCase());
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return true;
+  const title = typeof card.title === "string" ? card.title.toLowerCase() : "";
+  const course = typeof card.course === "string" ? card.course.toLowerCase() : "";
+  return title.includes(normalized) || course.includes(normalized);
 }
 
 function dueTime(card) {
@@ -21,5 +25,19 @@ export function filterTasks(cards, filters, thresholdHours, nowMs) {
   return {
     filteredCards: (filters.onlyUrgent ? urgent : matching).sort((a, b) => dueTime(a) - dueTime(b)),
     urgentCount: urgent.length,
+  };
+}
+
+// 배너·알림·캘린더에서 특정 카드로 바로 이동할 때 해당 카드를 가리는 필터만 최소한으로 해제한다.
+export function relaxFiltersForCard(filters, card, thresholdHours, nowMs) {
+  if (!card) return filters;
+  return {
+    ...filters,
+    query: matchesTitle(card, filters.query) ? filters.query : "",
+    course: filters.course !== "all" && filters.course !== card.course ? "all" : filters.course,
+    onlyUrgent:
+      filters.onlyUrgent && !isUrgentCard(card, thresholdHours, nowMs)
+        ? false
+        : filters.onlyUrgent,
   };
 }

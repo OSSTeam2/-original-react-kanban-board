@@ -15,10 +15,10 @@ import "./CalendarView.css";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const TONES = {
-  urgent: { label: "마감 임박", color: "#ffd18b" },
-  overdue: { label: "마감 초과", color: "#ffaaa2" },
-  submitted: { label: "제출 완료", color: "#93eeb2" },
-  normal: { label: "마감 예정", color: "#a5ceff" },
+  urgent: { label: "마감 임박", color: "var(--cal-urgent)" },
+  overdue: { label: "마감 초과", color: "var(--cal-overdue)" },
+  submitted: { label: "제출 완료", color: "var(--cal-submitted)" },
+  normal: { label: "마감 예정", color: "var(--cal-normal)" },
 };
 
 function renderDayHeader({ view, date, textId }) {
@@ -39,7 +39,7 @@ function renderEvent({ event, view }) {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 text-left [overflow-wrap:anywhere]">
         <strong className="text-sm">{event.title}</strong>
         <strong className="text-right text-sm tabular-nums" style={{ color }}>{dueTime}</strong>
-        <span className="text-xs text-[#bcc9db]">{course}</span>
+        <span className="text-xs text-[var(--text-muted)]">{course}</span>
         <span className="text-right text-xs font-semibold" style={{ color }}>{label}</span>
       </div>
     );
@@ -61,37 +61,37 @@ function SelectedTask({ card, tone, nowMs, onOpen, onClose }) {
   const { label, color } = TONES[tone];
   return (
     <aside
-      className="calendar-task grid gap-3 rounded-lg border border-[#354355] border-l-[3px] bg-[#171d26] p-4 text-sm [overflow-wrap:anywhere]"
+      className="calendar-task grid gap-3 rounded-xl border border-[var(--border)] border-l-[3px] bg-[var(--surface)] p-4 text-sm text-[var(--text-primary)] [overflow-wrap:anywhere]"
       style={{ borderLeftColor: color }}
       aria-label="선택한 과제 상세"
     >
-      <div className="flex items-center justify-between border-b border-[#354355] pb-2">
-        <span className="text-xs font-semibold text-[#a5ceff]">선택한 과제</span>
+      <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+        <span className="text-xs font-semibold text-[var(--link)]">선택한 과제</span>
         <button
           type="button"
           aria-label="상세 닫기"
-          className="grid size-9 cursor-pointer place-items-center rounded-md border border-[#405068] hover:bg-[#22354a]"
+          className="grid size-9 cursor-pointer place-items-center rounded-lg border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
           onClick={onClose}
         >
           <X size={16} aria-hidden="true" />
         </button>
       </div>
       <div className="grid gap-2" aria-live="polite">
-        <span className="text-xs text-[#bcc9db]">{card.course || "기타 과목"} · {card.column}</span>
-        <h3 className="text-base leading-snug">{card.title}</h3>
-        <p>{due.formattedDate} 마감</p>
+        <span className="text-xs text-[var(--text-muted)]">{card.course || "기타 과목"} · {card.column}</span>
+        <h3 className="text-base leading-snug font-semibold">{card.title}</h3>
+        <p className="text-[var(--text-secondary)]">{due.formattedDate} 마감</p>
         <strong style={{ color }}>{due.diffHours < 1 ? due.label : label}</strong>
       </div>
       <button
         type="button"
-        className="min-h-10 cursor-pointer rounded-md border border-[#517aad] bg-[#203953] font-semibold hover:bg-[#284767]"
+        className="min-h-10 cursor-pointer rounded-lg border border-[var(--cta-border)] bg-[var(--cta-bg)] font-semibold text-[var(--cta-text)] hover:bg-[var(--cta-hover)]"
         onClick={() => onOpen(card)}
       >
         보드에서 보기
       </button>
       {!isDemo && isSafeHttpUrl(card.lmsUrl) && (
         <a href={card.lmsUrl} target="_blank" rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-[#a5ceff] no-underline hover:underline">
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--link)] no-underline hover:underline">
           {isLmsCard(card) ? "LMS에서 열기" : "링크 열기"}
           <ArrowUpRight size={14} aria-hidden="true" />
         </a>
@@ -160,11 +160,11 @@ export default function CalendarView({
             noEventsContent="표시할 마감 일정이 없습니다."
           />
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#bcc9db]">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-[var(--text-secondary)]">
           {Object.entries(TONES).map(([tone, { color, label }]) => (
             <span key={tone} className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full" style={{ background: color }} />
-              {label} {counts[tone]}
+              <span className="size-2.5 rounded-full" style={{ background: color }} />
+              {label} <strong className="font-bold tabular-nums">{counts[tone]}</strong>
             </span>
           ))}
           {undated.length > 0 && <span>마감일 미정 {undated.length}건 (보드에서 확인)</span>}
